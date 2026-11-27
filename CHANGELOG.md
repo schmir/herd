@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- The progress display no longer flickers. herd now repaints it in one
+  write, without first erasing it.
+
 ## 0.6.1 - 2026-11-26
 
 - `herd tree` now prints `No repository lists in DIR` when nothing is

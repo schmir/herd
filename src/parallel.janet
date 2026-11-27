@@ -147,17 +147,23 @@
   lines)
 
 (defn- draw
-  "Repaint the live block when stderr is a terminal."
+  ``Repaint the live block when stderr is a terminal. The block is written in
+  one call, with each line overwritten in place rather than erased first, so
+  the terminal never shows a blank frame.``
   [progress]
   (when (progress :live?)
-    (erase progress)
     # Leave one column unused so a line cannot wrap and break cursor tracking.
     (def width (dec (terminal-width stderr)))
     (def lines (progress-lines progress width))
+    (def frame @"")
+    (when (pos? (progress :drawn))
+      (buffer/format frame "\e[%dA" (progress :drawn)))
     (each line lines
-      (eprin line)
-      (eprin "\n"))
+      (buffer/push frame line "\e[K\n"))
+    # Clear leftover rows when the block shrank.
+    (buffer/push frame "\e[J")
     (put progress :drawn (length lines))
+    (file/write stderr frame)
     (file/flush stderr)))
 
 (defn- report
