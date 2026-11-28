@@ -41,7 +41,7 @@ colon that starts its arguments.
   Configuration error: $ROOT/home/.config/herd/config.jdn: filter "a" needs a non-empty string of one line in :doc
   [1]
   $ settings '{:filters {"a" {:doc "Has a."}}}'
-  Configuration error: $ROOT/home/.config/herd/config.jdn: filter "a" needs exactly one of :jp and :sh
+  Configuration error: $ROOT/home/.config/herd/config.jdn: filter "a" needs exactly one of :jp, :sh and :janet
   [1]
   $ settings '{:filters {"a" {:jp 1}}}'
   Configuration error: $ROOT/home/.config/herd/config.jdn: filter "a" needs a non-empty string in :jp

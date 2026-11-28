@@ -243,7 +243,7 @@ Filters, and the rows and defaults that name them.
   Configuration error: $ROOT/home/.config/herd/config.jdn: :filters must be a dictionary of names to filters
   [1]
   $ settings '{:filters {"active" 1}}'
-  Configuration error: $ROOT/home/.config/herd/config.jdn: filter "active" needs an expression, or a dictionary with :jp or :sh
+  Configuration error: $ROOT/home/.config/herd/config.jdn: filter "active" needs an expression, or a dictionary with :jp, :sh or :janet
   [1]
   $ settings '{:filters {"active" ""}}'
   Configuration error: $ROOT/home/.config/herd/config.jdn: filter "active" needs a non-empty expression
@@ -269,10 +269,10 @@ command in :sh, exactly one of them. A string stays a JMESPath expression.
 
   $ settings '{:filters {"a" {:jp "[?a]"} "b" {:sh "true"} "c" "[?c]"}}'
   $ settings '{:filters {"a" {}}}'
-  Configuration error: $ROOT/home/.config/herd/config.jdn: filter "a" needs exactly one of :jp and :sh
+  Configuration error: $ROOT/home/.config/herd/config.jdn: filter "a" needs exactly one of :jp, :sh and :janet
   [1]
   $ settings '{:filters {"a" {:jp "[?a]" :sh "true"}}}'
-  Configuration error: $ROOT/home/.config/herd/config.jdn: filter "a" needs exactly one of :jp and :sh
+  Configuration error: $ROOT/home/.config/herd/config.jdn: filter "a" needs exactly one of :jp, :sh and :janet
   [1]
   $ settings '{:filters {"a" {:sh ""}}}'
   Configuration error: $ROOT/home/.config/herd/config.jdn: filter "a" needs a non-empty string in :sh

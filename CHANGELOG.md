@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- A filter in `:filters` can now be written in Janet, as `{:janet SOURCE}`.
+  It is a function that keeps the entries it accepts, and it does not need
+  `jp`. A `(define-filter NAME ...)` form in `filter.janet` beside
+  `config.jdn` defines the filter `NAME`.
 - The progress display no longer flickers. herd now repaints it in one
   write, without first erasing it.
 - The bash completion script now offers the options of `herd completions`.

@@ -119,10 +119,10 @@ clone cannot run commands in checkouts that are not there yet, so it only
 takes filters that narrow a list.
 
   $ herd clone -f has-notes
-  usage error: clone can only use the JMESPath filters in :filters, and "has-notes" is not one
+  usage error: clone can only use the list filters in :filters, and "has-notes" is not one
   [1]
   $ herd clone -f 'test -f notes'
-  usage error: clone can only use the JMESPath filters in :filters, and "test -f notes" is not one
+  usage error: clone can only use the list filters in :filters, and "test -f notes" is not one
   [1]
 
 A word is a command only when a program of that name can be run, and a file

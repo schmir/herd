@@ -83,5 +83,5 @@ command given in place of a name.
 clone has no checkout to run an excluded command in either.
 
   $ herd clone -x has-marker
-  usage error: clone can only use the JMESPath filters in :filters, and "has-marker" is not one
+  usage error: clone can only use the list filters in :filters, and "has-marker" is not one
   [1]

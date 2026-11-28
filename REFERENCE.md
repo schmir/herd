@@ -345,25 +345,34 @@ as for a placement that needs `jp` (see Filters).
 
 ### Filters
 
-`:filters` maps names to either a JMESPath expression or a shell command:
+`:filters` maps names to a JMESPath expression, a Janet function or a shell
+command:
 
 ```janet
 {:filters {"active" ``[?archived != `true`]``
+           "mine" {:janet ``(fn [entry] (string/has-prefix? "team/" (entry "path")))``}
            "healthy" {:sh "test -f .healthy"}}}
 ```
 
 A string entry is a JMESPath list filter. `{:jp EXPR}` is the explicit form;
-`{:sh COMMAND}` defines a checkout filter. Either dictionary form can also
-hold `:doc`, a non-empty string of one line. `herd completions filters`
-prints it in place of the expression or command, so shell completion shows
-it. The help of each command that takes `-f` ends with the filters that the
-command can name, each with its `:doc`; a filter without one shows its name
-only. List filters run through the `jp` executable and must return a JSON
-array. Without `jp` on `PATH` a placement using a list filter is broken:
-`herd tree` marks it, and any other command fails when its working location
-is inside the placement's anchor (with `-a`, also when it contains the
-anchor). Checkout filters run in the checkout and keep repositories for
-which the command succeeds.
+`{:sh COMMAND}` defines a checkout filter. `{:janet SOURCE}` defines a list
+filter written in Janet, as a replacement for `jp`. The source is Janet
+forms whose last one evaluates to a function; earlier forms can define what
+it uses. herd calls it with each entry of the list, as decoded JSON with
+string keys, and keeps the entry when the function answers with a value
+other than `nil` or `false`. The function runs in a fresh Janet environment,
+and an error it raises fails the filter. A Janet filter needs no `jp` on
+`PATH`, and `-x` with it keeps the entries it rejects. Either dictionary
+form can also hold `:doc`, a non-empty string of one line.
+`herd completions filters` prints it in place of the expression or command,
+so shell completion shows it. The help of each command that takes `-f` ends
+with the filters that the command can name, each with its `:doc`; a filter
+without one shows its name only. JMESPath list filters run through the `jp`
+executable and must return a JSON array. Without `jp` on `PATH` a placement
+using a list filter is broken: `herd tree` marks it, and any other command
+fails when its working location is inside the placement's anchor (with `-a`,
+also when it contains the anchor). Checkout filters run in the checkout and
+keep repositories for which the command succeeds.
 
 `:use-filters` on a checkout row accepts list filters only. A name written
 as `"!name"` keeps what that filter leaves out, as `-x` does. A filter name
@@ -385,6 +394,25 @@ Each entry `A` returns must have a string `path` and a string clone URL, or
 it exits with a status other than zero. Status 126 and 127 are errors, and a
 repository that is not checked out is dropped. `clone` rejects `-x` with a
 checkout filter or command, as it does `-f`.
+
+A file `filter.janet` beside `config.jdn` can define list filters without an
+entry in `:filters`, with `define-filter`:
+
+```janet
+(define-filter web
+  "Keep the web repository."
+  [entry]
+  (= (entry "path") "src/web"))
+```
+
+The form is `(define-filter NAME [DOCSTRING] PARAMS BODY...)`. It defines
+the filter `NAME` as a Janet filter, as above, from a function of `PARAMS`.
+herd finds the top-level `define-filter` forms by reading the file, and runs
+the file only when a command applies one of its filters. The first line of
+the docstring is the `:doc` of the filter. The file can hold other
+definitions for the filters to use. `define-filter` is also available in
+`:janet` sources. A name defined both here and in `:filters` is an error.
+The file is read only when `config.jdn` exists.
 
 ### Custom commands
 

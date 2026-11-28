@@ -111,7 +111,7 @@
                  (named-filters/validate-registry {"active" "[?schedules]"}))
 (assert-no-error "a filter can say it is JMESPath or a shell command"
                  (named-filters/validate-registry {"a" {:jp "[?a]"} "b" {:sh "true"}}))
-(assert-error "a filter dictionary needs :jp or :sh"
+(assert-error "a filter dictionary needs :jp, :sh or :janet"
               (named-filters/validate-registry {"a" {}}))
 (assert-error "a filter dictionary cannot be both"
               (named-filters/validate-registry {"a" {:jp "[?a]" :sh "true"}}))
@@ -671,5 +671,59 @@
             "a real JMESPath expression selects by a field herd knows nothing of")
     (assert (empty? (config/read-repository-list config @[{:anchor src}] filters (steps "none")))
             "and an expression matching nothing selects nothing")))
+
+# --- Janet filters --------------------------------------------------------
+
+(def janet-registry
+  (named-filters/validate-registry
+    {"a-only" {:janet `(fn [entry] (= "a" (entry "path")))`}
+     "bad" {:janet "(fn [entry"}
+     "two" {:janet "(fn [e] true) 1"}
+     "value" {:janet "42"}
+     "boom" {:janet `(fn [entry] (error "boom"))`}}))
+
+(assert (named-filters/list-filter? janet-registry "a-only")
+        "a :janet entry is a list filter")
+(assert (not (named-filters/needs-program? janet-registry (steps "a-only")))
+        "a Janet filter needs no filter program")
+
+(with-fixture dir
+  (without-filter-program dir
+                          (assert (deep= @["a"]
+                                         (paths (named-filters/narrow janet-registry entries (steps "a-only") (steps))))
+                                  "a Janet filter keeps the entries its function accepts")
+                          (assert (deep= @["b"]
+                                         (paths (named-filters/narrow janet-registry entries (steps) (steps (exclude "a-only")))))
+                                  "an exclusion keeps the others")))
+
+(each [name text] [["bad" "not valid Janet"] ["two" "did not evaluate to a function"]
+                   ["value" "did not evaluate to a function"]
+                   ["boom" "boom"]]
+  (def message
+    (error-message (fn [] (named-filters/narrow janet-registry entries (steps name) (steps)))))
+  (assert (and message (string/find text message))
+          (string "a broken Janet filter reports: " text)))
+
+# --- the filters file -----------------------------------------------------
+
+(with-fixture dir
+  (assert (deep= {} (named-filters/discover dir))
+          "a directory without the filters file has no filters")
+  (spit (path/join dir named-filters/filters-file-name)
+        (string "(define-filter only-a\n  \"Keep a.\\nMore.\"\n  [entry]\n  (= \"a\" (entry \"path\")))\n"
+                "(define-filter all [entry] true)\n"
+                "(defn filter-other [entry] true)\n"
+                "(defn helper [entry] true)\n"))
+  (def found (named-filters/discover dir))
+  (assert (deep= @["all" "only-a"] (sorted (keys found)))
+          "only define-filter forms are filters")
+  (assert (= "Keep a." ((found "only-a") :doc)) "the first docstring line is the doc")
+  (assert (nil? ((found "all") :doc)) "a filter without a docstring has no doc")
+  (def registry found)
+  (assert (deep= @["a"]
+                 (paths (named-filters/narrow registry entries (steps "only-a") (steps))))
+          "a filter of the file filters the list")
+  (assert (= 2 (length (named-filters/narrow registry entries (steps "all") (steps))))
+          "so does one without a docstring"))
 
 (end-suite)

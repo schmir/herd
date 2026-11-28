@@ -183,7 +183,7 @@
   ``Validate repository settings. The checkout rows keep the order they were
   written in. The shell the checkout filters, custom commands and pager run
   in is kept with them, since everything that runs one is handed these.``
-  [settings-file]
+  [settings-file &opt directory]
   (unless (dictionary? settings-file)
     (error "expected a JDN dictionary"))
   (def rows (get settings-file :checkouts []))
@@ -192,7 +192,13 @@
   (def checkout-rows
     (seq [[index row] :pairs rows]
       (validate-checkout-row row (string ":checkouts row " index))))
-  (def filters (named-filters/validate-registry (get settings-file :filters {})))
+  (def written (named-filters/validate-registry (get settings-file :filters {})))
+  (def found (if directory (named-filters/discover directory) {}))
+  (eachk name found
+    (when (has-key? written name)
+      (error (string "filter " (describe name) " is in :filters and in "
+                     named-filters/filters-file-name))))
+  (def filters (struct ;(kvs written) ;(kvs found)))
   (def defaults (validate-checkout-defaults (get settings-file :checkout-defaults {})))
   (named-filters/require-list-filters filters (get defaults :use-filters []) ":checkout-defaults")
   (eachp [index checkout-row] checkout-rows
@@ -450,7 +456,7 @@
   (seq [placement :in (resolve-checkout-rows source checkout-rows)]
     (def chain [;(placement :use-filters) ;names])
     (def broken
-      (when (and (not (empty? chain)) (not (named-filters/executable-available?)))
+      (when (and (named-filters/needs-program? filters chain) (not (named-filters/executable-available?)))
         {:kind :no-filter-program
          :message (string source ": " (named-filters/missing-executable-message ((first chain) :name)))}))
     (def kept
@@ -787,12 +793,12 @@
   by name with its `:command`, `:description`, `:show-output` and `:pager`. `reserved`
   names the commands a custom command may not replace. The commands herd
   defines itself are there unless the settings define one of the same name.``
-  [settings-file reserved]
+  [settings-file reserved &opt directory]
   (def jobs (configured-jobs settings-file))
   (def pager (configured-pager settings-file))
   (eachk key settings-file
     (reject-unknown-setting "the top level" key settings-keys))
-  (def settings (configured-repository-settings settings-file))
+  (def settings (configured-repository-settings settings-file directory))
   (def definitions (get settings-file :commands {}))
   (unless (dictionary? definitions)
     (error ":commands must be a dictionary"))
@@ -881,7 +887,8 @@
     (not= :file (stat :mode))
     (error (string file " is not a file"))
     (let [loaded (try
-                   (prepare-settings (parse-settings-file (slurp file)) reserved)
+                   (prepare-settings (parse-settings-file (slurp file)) reserved
+                                     (parent-path (path/abspath file)))
                    ([err] (error (string file ": " err))))]
       (merge loaded
              {:settings (merge (loaded :settings)

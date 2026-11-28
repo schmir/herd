@@ -366,7 +366,7 @@
   (def steps (resolve-filters parsed repository-settings))
   # A shell command needs a checkout to run in, and clone is what makes them.
   (when-let [step (first (selection/checkout-steps steps))]
-    (eprint "usage error: clone can only use the JMESPath filters in :filters, "
+    (eprint "usage error: clone can only use the list filters in :filters, "
             "and " (describe (step :name)) " is not one")
     (os/exit 1))
   (def repositories
