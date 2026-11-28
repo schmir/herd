@@ -124,3 +124,16 @@ takes filters that narrow a list.
   $ herd clone -f 'test -f notes'
   usage error: clone can only use the JMESPath filters in :filters, and "test -f notes" is not one
   [1]
+
+A word is a command only when a program of that name can be run, and a file
+on PATH that nobody may execute is not one.
+
+  $ rm -f "$CONFIG/config.jdn"
+  $ printf '#!/bin/sh\n' >"$ROOT/bin/not-executable"
+  $ herd list -f not-executable
+  "not-executable" is neither a configured filter nor a command; no filters are configured
+  [1]
+  $ chmod +x "$ROOT/bin/not-executable"
+  $ herd list -f not-executable
+  ok\t$ROOT/home/src/api\t$ROOT/origins/api (esc)
+  ok\t$ROOT/home/src/web\t$ROOT/origins/web (esc)

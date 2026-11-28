@@ -133,3 +133,28 @@ comes first, and the command still runs in the one after it.
   1 succeeded, 0 failed, 0 skipped, 1 not checked out
   $ ls */limited
   first/limited
+
+What a command prints is read whole, however much it is and whichever of
+stdout and stderr fills first. Each stream here is far past what a pipe holds.
+
+  $ rm "$CONFIG/more.json"
+  $ herd run -C first --show-output always sh -c '
+  >   yes 0123456789 | head -n 30000
+  >   yes 9876543210 | head -n 30000 >&2' > big
+  $ grep -c '^| 0123456789$' big
+  30000
+  $ grep -c '^! 9876543210$' big
+  30000
+  $ tail -1 big
+  1 succeeded, 0 failed, 0 skipped, 0 not checked out
+
+--limit holds however many run at once.
+
+  $ mkdir -p third/.git fourth/.git fifth/.git
+  $ echo '[{"path": "first", "ssh_url": "u"}, {"path": "second", "ssh_url": "u"}, {"path": "third", "ssh_url": "u"}, {"path": "fourth", "ssh_url": "u"}, {"path": "fifth", "ssh_url": "u"}]' \
+  >   >"$CONFIG/repos.json"
+  $ herd run -j 5 -n 2 touch limited
+  Stopped after 2 of 5 repositories
+  2 succeeded, 0 failed, 0 skipped, 0 not checked out
+  $ ls */limited | wc -l | tr -d ' '
+  2

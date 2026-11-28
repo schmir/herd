@@ -221,3 +221,30 @@ install one of those.
   unchanged
   $ ls -a "$ROOT" | grep herd-update || echo none
   none
+
+The checksum file may list other files, and may write a name as sha256sum
+does in binary mode, with a star before it.
+
+  $ cp "$HERD" "$ROOT/herd"
+  $ release v99.3.0
+  $ sums="$ROOT/release/v99.3.0/herd-v99.3.0-SHA256SUMS"
+  $ { echo "0000 elsewhere.tar.gz"; sed 's/  / */' "$sums"; echo "1111 *zzz.tar.gz"; } >"$sums.new"
+  $ mv "$sums.new" "$sums"
+  $ grep -c -F ' *herd-v99.3.0-' "$sums"
+  1
+  $ herd self-update
+  Downloading file://$ROOT/api/latest
+  Downloading file://$ROOT/release/v99.3.0/herd-v99.3.0-SHA256SUMS
+  Downloading file://\$ROOT/release/v99.3.0/herd-v99.3.0-.*\.tar\.gz (re)
+  Updated herd \S+ to v99.3.0: \$ROOT/herd (re)
+
+An archive that its checksum file does not list is not installed.
+
+  $ cp "$HERD" "$ROOT/herd"
+  $ echo "1111 *elsewhere.tar.gz" >"$sums"
+  $ herd self-update
+  Downloading file://$ROOT/api/latest
+  Downloading file://$ROOT/release/v99.3.0/herd-v99.3.0-SHA256SUMS
+  Downloading file://\$ROOT/release/v99.3.0/herd-v99.3.0-.*\.tar\.gz (re)
+  self-update failed: herd-v99.3.0-SHA256SUMS has no checksum for herd-v99.3.0-.*\.tar\.gz (re)
+  [1]

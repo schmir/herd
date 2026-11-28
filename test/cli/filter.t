@@ -190,3 +190,26 @@ filter removes them; unfiltered, they are errors.
   > EOF
   $ herd list -a -C / -x drop
   missing\t$ROOT/home/a\ta-url (esc)
+
+A list far larger than a pipe holds is filtered all the same, whether the
+filter reads all of it or none.
+
+  $ awk 'BEGIN {
+  >   printf "["
+  >   for (i = 0; i < 20000; i++) {
+  >     if (i) printf ","
+  >     printf "{\"path\": \"r%d\", \"ssh_url\": \"u%d\", \"group\": \"%s\"}", i, i, (i % 2 ? "odd" : "even")
+  >   }
+  >   print "]"
+  > }' >"$CONFIG/repos.json"
+  $ cat >"$CONFIG/config.jdn" <<'EOF2'
+  > {:filters {"odd" "[?group=='odd']" "first" "[0:1]" "none" "`[]`"}}
+  > EOF2
+  $ herd list -a -C / -f odd | wc -l | tr -d ' '
+  10000
+  $ herd list -a -C / -x odd | wc -l | tr -d ' '
+  10000
+  $ herd list -a -C / -f first | cut -f2
+  $ROOT/home/r0
+  $ herd list -a -C / -f none
+  No configured repository is left by filter "none"

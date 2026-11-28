@@ -16,3 +16,12 @@ snapshotting its working copy.
   extra\t$ROOT/home/src/linked\tgit@example.com:linked.git (esc)
   extra\t$ROOT/home/src/plain\t (esc)
   $ jj -R src/linked --ignore-working-copy diff --summary
+
+Only the remote named origin counts. A repository with no other has none.
+
+  $ jj git init src/other >/dev/null 2>&1
+  $ jj -R src/other git remote add upstream git@example.com:upstream.git
+  $ herd list --extra
+  extra\t$ROOT/home/src/linked\tgit@example.com:linked.git (esc)
+  extra\t$ROOT/home/src/other\t (esc)
+  extra\t$ROOT/home/src/plain\t (esc)

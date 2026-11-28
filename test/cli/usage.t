@@ -331,3 +331,9 @@ Only as the first argument does it answer before the configuration is read.
   $ herd list --version
   Configuration error: $ROOT/home/.config/herd/config.jdn: unexpected end of source, { opened at line 1, column 1
   [1]
+
+With no HERD_CONFIG, XDG_CONFIG_HOME or HOME, there is nowhere to look.
+
+  $ env -u HOME -u XDG_CONFIG_HOME -u HERD_CONFIG "$HERD" list
+  None of HERD_CONFIG, XDG_CONFIG_HOME and HOME is set, so there is no configuration directory to read
+  [1]

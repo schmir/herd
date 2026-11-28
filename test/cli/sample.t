@@ -112,3 +112,36 @@ mistake rather than a sample of 0.1 percent. A range must not be empty.
   Invalid --sample: expected a whole percentage from 1 to 100, or LOW:HIGH with 0 <= LOW < HIGH <= 100
   Invalid --sample: expected a whole percentage from 1 to 100, or LOW:HIGH with 0 <= LOW < HIGH <= 100
   [1]
+
+Nothing but digits and one colon makes a sample, so no other way of writing a
+number is read as one.
+
+  $ for sample in 0.5 10.20 10..20 1e1 0x10 +5 -5 1:2:3 10:101 ''; do
+  >   herd list --sample "$sample" 2>&1 | sort -u
+  > done | sort -u
+  Invalid --sample: expected a whole percentage from 1 to 100, or LOW:HIGH with 0 <= LOW < HIGH <= 100
+  $ herd list --sample : | cut -f1
+  ok
+  ok
+  ok
+  ok
+  ok
+  ok
+  $ herd list --sample 0:100 | cut -f1 | sort | uniq -c | sed 's/^ *//'
+  6 ok
+
+The URL decides, wherever the repository is placed, so moving a list to
+another anchor keeps the repositories it picked.
+
+  $ herd list --sample 10 | cut -f3
+  https://example.com/beta.git
+  https://example.com/delta.git
+  https://example.com/epsilon.git
+  $ cat >"$CONFIG/config.jdn" <<'EOF2'
+  > {:checkout-defaults {:anchor "/elsewhere/deeper"}}
+  > EOF2
+  $ herd list --sample 10 -a -C / | cut -f3
+  https://example.com/beta.git
+  https://example.com/delta.git
+  https://example.com/epsilon.git
+  $ rm "$CONFIG/config.jdn"

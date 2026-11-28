@@ -14,6 +14,7 @@ ignore = [
 [lint.per-file-ignores]
 # Scripts are not importable packages.
 "tools/**" = ["INP001"]
+"test/cli/*.py" = ["INP001"]
 
 [lint.pydocstyle]
 convention = "pep257"
