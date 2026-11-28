@@ -91,7 +91,7 @@ _herd() {
             return
         fi
     fi
-    if [[ $cmd == completions && $COMP_CWORD -eq $((cmd_index + 1)) ]]; then
+    if [[ $cmd == completions && $cur != -* && $COMP_CWORD -eq $((cmd_index + 1)) ]]; then
         COMPREPLY=($(compgen -W "bash fish zsh" -- "$cur"))
     fi
 }

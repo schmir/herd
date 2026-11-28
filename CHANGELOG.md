@@ -4,6 +4,9 @@
 
 - The progress display no longer flickers. herd now repaints it in one
   write, without first erasing it.
+- The bash completion script now offers the options of `herd completions`.
+  Before, it offered only the shell names there, so `--help` never
+  completed.
 
 ## 0.6.1 - 2026-11-26
 
