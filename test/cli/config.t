@@ -243,10 +243,10 @@ Filters, and the rows and defaults that name them.
   Configuration error: $ROOT/home/.config/herd/config.jdn: :filters must be a dictionary of names to filters
   [1]
   $ settings '{:filters {"active" 1}}'
-  Configuration error: $ROOT/home/.config/herd/config.jdn: filter "active" needs an expression, or a dictionary with :jp, :sh or :janet
+  Configuration error: $ROOT/home/.config/herd/config.jdn: filter "active" needs a dictionary with :sh or :janet
   [1]
-  $ settings '{:filters {"active" ""}}'
-  Configuration error: $ROOT/home/.config/herd/config.jdn: filter "active" needs a non-empty expression
+  $ settings '{:filters {"active" "[?a]"}}'
+  Configuration error: $ROOT/home/.config/herd/config.jdn: filter "active" needs a dictionary with :sh or :janet
   [1]
   $ settings '{:checkouts [{:list "repos.json" :use-filters "active"}]}'
   Configuration error: $ROOT/home/.config/herd/config.jdn: :checkouts row 0 needs an array of filter names in :use-filters
@@ -257,22 +257,22 @@ Filters, and the rows and defaults that name them.
   $ settings '{:checkouts [{:list "repos.json" :use-filters ["!"]}]}'
   Configuration error: $ROOT/home/.config/herd/config.jdn: :checkouts row 0 names an invalid filter "!"; expected a filter name after "!"
   [1]
-  $ settings '{:filters {"active" "[?a]"} :checkouts [{:list "repos.json" :use-filters ["typo"]}]}'
+  $ settings '{:filters {"active" {:janet "(fn [e] true)"}} :checkouts [{:list "repos.json" :use-filters ["typo"]}]}'
   Configuration error: $ROOT/home/.config/herd/config.jdn: :checkouts row for "repos.json" names an unknown filter "typo"
   [1]
   $ settings '{:checkout-defaults {:use-filters ["absent"]}}'
   Configuration error: $ROOT/home/.config/herd/config.jdn: :checkout-defaults names an unknown filter "absent"
   [1]
 
-A filter can say what it is: a JMESPath expression in :jp, or a shell
-command in :sh, exactly one of them. A string stays a JMESPath expression.
+A filter says what it is: a shell command in :sh, or Janet source in :janet,
+exactly one of them.
 
-  $ settings '{:filters {"a" {:jp "[?a]"} "b" {:sh "true"} "c" "[?c]"}}'
+  $ settings '{:filters {"a" {:janet "(fn [e] true)"} "b" {:sh "true"}}}'
   $ settings '{:filters {"a" {}}}'
-  Configuration error: $ROOT/home/.config/herd/config.jdn: filter "a" needs exactly one of :jp, :sh and :janet
+  Configuration error: $ROOT/home/.config/herd/config.jdn: filter "a" needs exactly one of :sh and :janet
   [1]
-  $ settings '{:filters {"a" {:jp "[?a]" :sh "true"}}}'
-  Configuration error: $ROOT/home/.config/herd/config.jdn: filter "a" needs exactly one of :jp, :sh and :janet
+  $ settings '{:filters {"a" {:janet "(fn [e] true)" :sh "true"}}}'
+  Configuration error: $ROOT/home/.config/herd/config.jdn: filter "a" needs exactly one of :sh and :janet
   [1]
   $ settings '{:filters {"a" {:sh ""}}}'
   Configuration error: $ROOT/home/.config/herd/config.jdn: filter "a" needs a non-empty string in :sh

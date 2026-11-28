@@ -1,14 +1,13 @@
 `herd tree` reads each row through the filters it names, so only the
-repositories the filter keeps are drawn. Filters need jp.
+repositories the filter keeps are drawn.
 
-  $ command -v jp > /dev/null || exit 80
   $ . "$TESTDIR/setup.sh"
   $ cat >"$CONFIG/repos.json" <<'JSON'
   > [{"path": "api", "clone_url": "api-url", "group": "platform"},
   >  {"path": "web", "clone_url": "web-url"}]
   > JSON
   $ cat >"$CONFIG/config.jdn" <<'JDN'
-  > {:filters {"platform" "[?group=='platform']"}
+  > {:filters {"platform" {:janet `(fn [e] (= (e "group") "platform"))`}}
   >  :checkouts [{:list "repos.json" :anchor "/srv/all"}
   >              {:list "repos.json" :anchor "/srv/platform" :use-filters ["platform"]}]}
   > JDN
@@ -24,8 +23,8 @@ A row can exclude a filter with "!name", and keeps what the filter leaves
 out. It mixes with plain names in the order written.
 
   $ cat >"$CONFIG/config.jdn" <<'JDN'
-  > {:filters {"platform" "[?group=='platform']"
-  >            "all" "@"}
+  > {:filters {"platform" {:janet `(fn [e] (= (e "group") "platform"))`}
+  >            "all" {:janet "(fn [e] true)"}}
   >  :checkouts [{:list "repos.json" :anchor "/srv/other" :use-filters ["!platform"]}
   >              {:list "repos.json" :anchor "/srv/none" :use-filters ["all" "!all"]}]}
   > JDN

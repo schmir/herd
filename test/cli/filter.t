@@ -1,13 +1,12 @@
-Filters select repositories by what their entries say, through jp.
+Filters select repositories by what their entries say.
 
-  $ command -v jp > /dev/null || exit 80
   $ . "$TESTDIR/setup.sh"
   $ two_repos
   $ cd "$HOME"
 
   $ cat >"$CONFIG/config.jdn" <<'EOF'
-  > {:filters {"platform" "[?group=='platform']"
-  >            "none" "[?group=='none']"}}
+  > {:filters {"platform" {:janet `(fn [e] (= (e "group") "platform"))`}
+  >            "none" {:janet `(fn [e] (= (e "group") "none"))`}}}
   > EOF
 
   $ herd list -f platform
@@ -55,7 +54,7 @@ clone takes a filter that narrows the lists, and leaves the rest uncloned.
 A row's :use-filters applies to its own list.
 
   $ cat >"$CONFIG/config.jdn" <<'EOF'
-  > {:filters {"platform" "[?group=='platform']"}
+  > {:filters {"platform" {:janet `(fn [e] (= (e "group") "platform"))`}}
   >  :checkouts [{:list "repos.json" :use-filters ["platform"]}]}
   > EOF
   $ herd list
@@ -69,27 +68,27 @@ and to a row that does not say. A row's own value replaces it, and [] clears
 it.
 
   $ cat >"$CONFIG/config.jdn" <<'EOF'
-  > {:filters {"platform" "[?group=='platform']" "web" "[?path=='src/web']"}
+  > {:filters {"platform" {:janet `(fn [e] (= (e "group") "platform"))`} "web" {:janet `(fn [e] (= (e "path") "src/web"))`}}
   >  :checkout-defaults {:use-filters ["platform"]}}
   > EOF
   $ herd list
   ok\t$ROOT/home/src/api\t$ROOT/origins/api (esc)
   $ cat >"$CONFIG/config.jdn" <<'EOF'
-  > {:filters {"platform" "[?group=='platform']" "web" "[?path=='src/web']"}
+  > {:filters {"platform" {:janet `(fn [e] (= (e "group") "platform"))`} "web" {:janet `(fn [e] (= (e "path") "src/web"))`}}
   >  :checkout-defaults {:use-filters ["platform"]}
   >  :checkouts [{:list "repos.json"}]}
   > EOF
   $ herd list
   ok\t$ROOT/home/src/api\t$ROOT/origins/api (esc)
   $ cat >"$CONFIG/config.jdn" <<'EOF'
-  > {:filters {"platform" "[?group=='platform']" "web" "[?path=='src/web']"}
+  > {:filters {"platform" {:janet `(fn [e] (= (e "group") "platform"))`} "web" {:janet `(fn [e] (= (e "path") "src/web"))`}}
   >  :checkout-defaults {:use-filters ["platform"]}
   >  :checkouts [{:list "repos.json" :use-filters ["web"]}]}
   > EOF
   $ herd list
   missing\t$ROOT/home/src/web\t$ROOT/origins/web (esc)
   $ cat >"$CONFIG/config.jdn" <<'EOF'
-  > {:filters {"platform" "[?group=='platform']"}
+  > {:filters {"platform" {:janet `(fn [e] (= (e "group") "platform"))`}}
   >  :checkout-defaults {:use-filters ["platform"]}
   >  :checkouts [{:list "repos.json" :use-filters []}]}
   > EOF
@@ -97,63 +96,39 @@ it.
   ok\t$ROOT/home/src/api\t$ROOT/origins/api (esc)
   missing\t$ROOT/home/src/web\t$ROOT/origins/web (esc)
 
-A filter has to select an array; an expression that is not a filter
-answers null, which is refused rather than read as selecting nothing.
+A filter that fails is named, with what went wrong. One that is not valid
+Janet, or not a function, is refused in the same way.
 
   $ cat >"$CONFIG/config.jdn" <<'EOF'
-  > {:filters {"bare" "path" "broken" "[?" "group" "[?starts_with(group, 'p')]"}}
+  > {:filters {"boom" {:janet `(fn [e] (error "boom"))`}
+  >            "broken" {:janet "(fn [e"}
+  >            "value" {:janet "42"}}}
   > EOF
-  $ herd list -f bare
-  Configuration error: $ROOT/home/.config/herd/repos.json: filter "bare" did not select an array of repositories
+  $ herd list -f boom
+  Configuration error: $ROOT/home/.config/herd/repos.json: filter "boom" failed: boom
   [1]
-
-A filter jp rejects is named, with what jp said.
-
-  $ herd list -f broken
-  Configuration error: $ROOT/home/.config/herd/repos.json: filter "broken" failed: SyntaxError: Incomplete expression
-  [?
-    ^
-  a filter named with -f or -x is applied to every configured list, and a field a list does not carry reads as null, which most JMESPath functions reject rather than treat as no match; naming it as `field || ''` gives them a string to work with
+  $ herd list -f broken 2>&1 | grep -c 'filter "broken" is not valid Janet'
+  1
+  $ herd list -f value
+  Configuration error: $ROOT/home/.config/herd/repos.json: filter "value" did not evaluate to a function
   [1]
-
-A filter named with -f is applied to every list, including ones it was not
-written for, and says so when it fails there.
-
-  $ echo '[{"path": "src/docs", "ssh_url": "docs"}]' >"$CONFIG/more.json"
-  $ herd list -f group
-  Configuration error: $ROOT/home/.config/herd/more.json: filter "group" failed: Error evaluating JMESPath expression: Invalid type for: <nil>, expected: []jmespath.jpType{"string"}
-  a filter named with -f or -x is applied to every configured list, and a field a list does not carry reads as null, which most JMESPath functions reject rather than treat as no match; naming it as `field || ''` gives them a string to work with
-  [1]
-  $ rm "$CONFIG/more.json"
-
-Without jp, a filter cannot run, and says what it needs. Naming no filter
-needs no jp.
-
-  $ mkdir nojp
-  $ env PATH="$ROOT/nojp" "$HERD" list -f bare 2>&1 | sed "s|$ROOT|\$ROOT|g"
-  Configuration error: $ROOT/home/.config/herd/repos.json: filter "bare" needs jp on PATH
-  $ env PATH="$ROOT/nojp" "$HERD" list 2>&1 | sed "s|$ROOT|\$ROOT|g"
+  $ herd list
   ok\t$ROOT/home/src/api\t$ROOT/origins/api (esc)
   missing\t$ROOT/home/src/web\t$ROOT/origins/web (esc)
 
-Filters run as a pipeline, in the order named: the first of the active
-repositories is not the first repository kept if it is active.
+Filters run as a pipeline, in the order named.
 
   $ cat >"$CONFIG/repos.json" <<EOF
   > [{"path": "one", "ssh_url": "u", "active": false, "tier": 1},
   >  {"path": "two", "ssh_url": "u", "active": true, "tier": 1}]
   > EOF
   $ cat >"$CONFIG/config.jdn" <<'EOF'
-  > {:filters {"active" "[?active]" "tier" "[?tier == `1`]" "first" "[0:1]"}}
+  > {:filters {"active" {:janet `(fn [e] (e "active"))`} "tier" {:janet `(fn [e] (= (e "tier") 1))`}}}
   > EOF
   $ herd list -f active -f tier
   missing\t$ROOT/home/two\tu (esc)
   $ herd list -f tier -f active
   missing\t$ROOT/home/two\tu (esc)
-  $ herd list -f active -f first
-  missing\t$ROOT/home/two\tu (esc)
-  $ herd list -f first -f active
-  No configured repository is left by filters "first" and "active"
 
 A list may carry entries that are not repositories, as long as a row's
 filter removes them; unfiltered, they are errors.
@@ -164,7 +139,7 @@ filter removes them; unfiltered, they are errors.
   >  {"note": "not a repository at all"}]
   > EOF
   $ cat >"$CONFIG/config.jdn" <<'EOF'
-  > {:filters {"src" "[?group=='src']" "vendor" "[?group=='vendor']"}
+  > {:filters {"src" {:janet `(fn [e] (= (e "group") "src"))`} "vendor" {:janet `(fn [e] (= (e "group") "vendor"))`}}
   >  :checkouts [{:list "repos.json" :anchor "src" :use-filters ["src"]}
   >              {:list "repos.json" :anchor "vendor" :use-filters ["vendor"]
   >               :strip-components 1}]}
@@ -186,13 +161,12 @@ filter removes them; unfiltered, they are errors.
   >  {"path": "b", "ssh_url": "b-url", "group": "drop"}]
   > EOF
   $ cat >"$CONFIG/config.jdn" <<'EOF'
-  > {:filters {"drop" "[?group=='drop']"}}
+  > {:filters {"drop" {:janet `(fn [e] (= (e "group") "drop"))`}}}
   > EOF
   $ herd list -a -C / -x drop
   missing\t$ROOT/home/a\ta-url (esc)
 
-A list far larger than a pipe holds is filtered all the same, whether the
-filter reads all of it or none.
+A long list is filtered all the same.
 
   $ awk 'BEGIN {
   >   printf "["
@@ -203,13 +177,11 @@ filter reads all of it or none.
   >   print "]"
   > }' >"$CONFIG/repos.json"
   $ cat >"$CONFIG/config.jdn" <<'EOF2'
-  > {:filters {"odd" "[?group=='odd']" "first" "[0:1]" "none" "`[]`"}}
+  > {:filters {"odd" {:janet `(fn [e] (= (e "group") "odd"))`} "none" {:janet "(fn [e] false)"}}}
   > EOF2
   $ herd list -a -C / -f odd | wc -l | tr -d ' '
   10000
   $ herd list -a -C / -x odd | wc -l | tr -d ' '
   10000
-  $ herd list -a -C / -f first | cut -f2
-  $ROOT/home/r0
   $ herd list -a -C / -f none
   No configured repository is left by filter "none"

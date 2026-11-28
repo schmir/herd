@@ -436,16 +436,12 @@
      :broken nil}           # or `{:kind :message}`
 
   `load-entries` returns the list as decoded JSON. It is called only when a
-  placement needs the entries, so a list that no row places, or whose
-  placements cannot run their filters, is never loaded. A row filters before
-  its anchor is applied, so each row can describe a different part of the
-  same list, and the steps in `names` narrow every row further. Only the
-  entries a filter kept are validated: a list may carry entries herd could
-  not use, which is the point of filtering it.
-
-  A placement whose filters cannot run, because the program is missing, is
-  broken with the kind :no-filter-program. It does not fail the read, so
-  that only a command that needs the placement has to fail.``
+  placement needs the entries, so a list that no row places is never
+  loaded. A row filters before its anchor is applied, so each row can
+  describe a different part of the same list, and the steps in `names`
+  narrow every row further. Only the entries a filter kept are validated: a
+  list may carry entries herd could not use, which is the point of
+  filtering it.``
   [load-entries source list-label checkout-rows filters names]
   # Rows sharing a chain are the common case, so filter once for each distinct
   # chain rather than once for every anchor. The chain itself is the key: a
@@ -455,25 +451,17 @@
   (def selected @{})
   (seq [placement :in (resolve-checkout-rows source checkout-rows)]
     (def chain [;(placement :use-filters) ;names])
-    (def broken
-      (when (and (named-filters/needs-program? filters chain) (not (named-filters/executable-available?)))
-        {:kind :no-filter-program
-         :message (string source ": " (named-filters/missing-executable-message ((first chain) :name)))}))
     (def kept
-      (cond
-        broken nil
-        (has-key? selected chain) (get selected chain)
-        # A row aimed its own filters at this file; the command line aimed
-        # its filters at every file, so only those need to explain themselves.
-        (let [computed (validate-repository-list
-                         (named-filters/narrow filters (load-entries) (placement :use-filters) names))]
-          (put selected chain computed)
-          computed)))
+      (or (get selected chain)
+          (let [computed (validate-repository-list
+                           (named-filters/narrow filters (load-entries) (placement :use-filters) names))]
+            (put selected chain computed)
+            computed)))
     {:placement placement
      :label list-label
      :source source
-     :repositories (if kept (resolve-repository-paths kept [placement]) @[])
-     :broken broken}))
+     :repositories (resolve-repository-paths kept [placement])
+     :broken nil}))
 
 (defn read-list-placements
   ``Read the repository list in the file `list-path`. Return one record for

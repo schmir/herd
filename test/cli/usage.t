@@ -110,7 +110,7 @@ Discovering extra repositories needs no list, with a filter named or not.
 
   $ git init -q scratch
   $ cat >"$CONFIG/config.jdn" <<'EOF'
-  > {:filters {"a" "[?group=='a']"}}
+  > {:filters {"a" {:janet `(fn [e] (= (e "group") "a"))`}}}
   > EOF
   $ herd list --extra
   extra\t$ROOT/scratch\t (esc)
@@ -246,8 +246,8 @@ the filters it can use, and a command that takes no filter lists none.
   $ cat >"$CONFIG/config.jdn" <<'EOF'
   > {:commands {"mark" {:command "touch marker"
   >                     :description "Create a marker in each repository."}}
-  >  :filters {"tier1" {:jp "[?tier == `1`]" :doc "Repositories of the first tier."}
-  >            "active" "[?active]"
+  >  :filters {"tier1" {:janet `(fn [e] (= (e "tier") 1))` :doc "Repositories of the first tier."}
+  >            "active" {:janet `(fn [e] (e "active"))`}
   >            "has-readme" {:sh "test -f README.md" :doc "Has a README.md."}}}
   > EOF
   $ for command in list run mark; do herd $command --help | sed -n '/Filters:/,$p'; done

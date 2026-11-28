@@ -134,5 +134,5 @@ The fix is a check job in `.github/workflows/test.yml` that boots each BSD
 in a VM on an Ubuntu runner, for instance with
 `cross-platform-actions/action`, and runs the binary there. `--version`
 alone would catch a binary that does not start. The CLI tests would need
-git, Python and prysk installed in the VM, and the jj and jp tests would
-skip, since neither has BSD builds.
+git, Python and prysk installed in the VM, and the jj tests would skip,
+since jj has no BSD builds.

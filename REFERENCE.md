@@ -95,11 +95,10 @@ herd tree [-r, --repositories] [-P, --no-pager]
 ```
 
 `--repositories` includes repository entries. The default tree shows the
-configuration's placements and their anchors. A placement whose list filters
-cannot run because `jp` is not on `PATH` is marked `broken: needs jp`, with
-no repositories. A row whose list file is missing is marked
-`broken: list file missing`; other commands fail on it in the same way as
-for a missing `jp`.
+configuration's placements and their anchors. A row whose list file is
+missing is marked `broken: list file missing`, with no repositories; other
+commands fail on it only when their working location is inside the
+placement's anchor.
 
 ### `herd self-update`
 
@@ -329,50 +328,40 @@ with it. A list can be placed by multiple rows.
 Inline lists accept only `:clone-url` for the URL. An inline entry with
 `:ssh_url`, `:ssh-url` or `:clone_url` is rejected.
 
-herd holds each number in a list as a double, as `jp` does. An integer
-larger than 2^53 is rounded, so filters and `HERD_REPO_JSON` can see a value
-that differs from the file. Write such a number, for example a database ID,
-as a string. A number too large for a double, and a string or key that is
-not valid UTF-8, cannot be written as JSON. A filter given such a list
-fails, and so does a command that runs in a repository whose entry holds
-one, as `HERD_REPO_JSON` cannot be written.
+herd holds each number in a list as a double. An integer larger than 2^53 is
+rounded, so filters and `HERD_REPO_JSON` can see a value that differs from
+the file. Write such a number, for example a database ID, as a string. A
+number too large for a double, and a string or key that is not valid UTF-8,
+cannot be written as JSON. A command that runs in a repository whose entry
+holds one fails, as `HERD_REPO_JSON` cannot be written.
 
 Duplicate resolved paths must agree on their clone URL and repository
 options; nested repositories are rejected. A repository list file that a
 checkout row names and that is missing breaks that placement. A command
-fails on it only when its working location is inside the placement's anchor,
-as for a placement that needs `jp` (see Filters).
+fails on it only when its working location is inside the placement's anchor.
 
 ### Filters
 
-`:filters` maps names to a JMESPath expression, a Janet function or a shell
-command:
+`:filters` maps names to a Janet function or a shell command:
 
 ```janet
-{:filters {"active" ``[?archived != `true`]``
-           "mine" {:janet ``(fn [entry] (string/has-prefix? "team/" (entry "path")))``}
+{:filters {"mine" {:janet ``(fn [entry] (string/has-prefix? "team/" (entry "path")))``}
            "healthy" {:sh "test -f .healthy"}}}
 ```
 
-A string entry is a JMESPath list filter. `{:jp EXPR}` is the explicit form;
-`{:sh COMMAND}` defines a checkout filter. `{:janet SOURCE}` defines a list
-filter written in Janet, as a replacement for `jp`. The source is Janet
-forms whose last one evaluates to a function; earlier forms can define what
-it uses. herd calls it with each entry of the list, as decoded JSON with
-string keys, and keeps the entry when the function answers with a value
-other than `nil` or `false`. The function runs in a fresh Janet environment,
-and an error it raises fails the filter. A Janet filter needs no `jp` on
-`PATH`, and `-x` with it keeps the entries it rejects. Either dictionary
-form can also hold `:doc`, a non-empty string of one line.
-`herd completions filters` prints it in place of the expression or command,
-so shell completion shows it. The help of each command that takes `-f` ends
-with the filters that the command can name, each with its `:doc`; a filter
-without one shows its name only. JMESPath list filters run through the `jp`
-executable and must return a JSON array. Without `jp` on `PATH` a placement
-using a list filter is broken: `herd tree` marks it, and any other command
-fails when its working location is inside the placement's anchor (with `-a`,
-also when it contains the anchor). Checkout filters run in the checkout and
-keep repositories for which the command succeeds.
+`{:janet SOURCE}` defines a list filter. `SOURCE` is Janet forms whose last
+one evaluates to a function; earlier forms can define what it uses. herd
+calls the function with each entry of the list, as decoded JSON with string
+keys, and keeps the entry when the function answers with a value other than
+`nil` or `false`. A field a list does not carry reads as `nil`. The function
+runs in a fresh Janet environment, and an error it raises fails the filter.
+`{:sh COMMAND}` defines a checkout filter. Every dictionary form can also
+hold `:doc`, a non-empty string of one line. `herd completions filters`
+prints it in place of the source or command, so shell completion shows it.
+The help of each command that takes `-f` ends with the filters that the
+command can name, each with its `:doc`; a filter without one shows its name
+only. Checkout filters run in the checkout and keep repositories for which
+the command succeeds.
 
 `:use-filters` on a checkout row accepts list filters only. A name written
 as `"!name"` keeps what that filter leaves out, as `-x` does. A filter name
@@ -388,12 +377,11 @@ Multiple list filters run in the order given.
 
 `-x` accepts the same values as `-f` and keeps what they leave out. The `-f`
 and `-x` list filters run as one pipeline in the order given; `-x A` keeps
-the entries of its input whose `path` and clone URL `A` does not return.
-Each entry `A` returns must have a string `path` and a string clone URL, or
-`-x` fails. With `-x`, a checkout filter or command keeps a repository when
-it exits with a status other than zero. Status 126 and 127 are errors, and a
-repository that is not checked out is dropped. `clone` rejects `-x` with a
-checkout filter or command, as it does `-f`.
+the entries of its input that `A` rejects. With `-x`, a checkout filter or
+command keeps a repository when it exits with a status other than zero.
+Status 126 and 127 are errors, and a repository that is not checked out is
+dropped. `clone` rejects `-x` with a checkout filter or command, as it does
+`-f`.
 
 A file `filter.janet` beside `config.jdn` can define list filters without an
 entry in `:filters`, with `define-filter`:

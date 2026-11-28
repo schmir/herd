@@ -37,16 +37,16 @@ colon that starts its arguments.
   $ settings '{:filters {"a" {:sh "true" :doc ""}}}'
   Configuration error: $ROOT/home/.config/herd/config.jdn: filter "a" needs a non-empty string of one line in :doc
   [1]
-  $ settings '{:filters {"a" {:jp "[?a]" :doc "two\nlines"}}}'
+  $ settings '{:filters {"a" {:sh "true" :doc "two\nlines"}}}'
   Configuration error: $ROOT/home/.config/herd/config.jdn: filter "a" needs a non-empty string of one line in :doc
   [1]
   $ settings '{:filters {"a" {:doc "Has a."}}}'
-  Configuration error: $ROOT/home/.config/herd/config.jdn: filter "a" needs exactly one of :jp, :sh and :janet
+  Configuration error: $ROOT/home/.config/herd/config.jdn: filter "a" needs exactly one of :sh and :janet
   [1]
-  $ settings '{:filters {"a" {:jp 1}}}'
-  Configuration error: $ROOT/home/.config/herd/config.jdn: filter "a" needs a non-empty string in :jp
+  $ settings '{:filters {"a" {:janet 1}}}'
+  Configuration error: $ROOT/home/.config/herd/config.jdn: filter "a" needs a non-empty string in :janet
   [1]
-  $ settings '{:filters {"a:b" "[?a]"}}'
+  $ settings '{:filters {"a:b" {:sh "true"}}}'
   Configuration error: $ROOT/home/.config/herd/config.jdn: filter "a:b" contains ":", which -f reads as the start of the arguments of a filter
   [1]
 

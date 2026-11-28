@@ -35,11 +35,10 @@ the on-disk sense. _Avoid_: Row, source, mapping
 **Placement**: A checkout row with its anchor resolved to a directory, as
 the code reads a list through it. _Avoid_: Resolved anchor
 
-**Broken placement**: A placement whose list cannot be read: its filters
-cannot run because `jp` is not on `PATH`, or its list file is missing. It
-has no known repositories, but all of them lie beneath its anchor, so only a
-selection whose location touches that anchor fails. `herd tree` shows it as
-broken. _Avoid_: Failed row, disabled placement
+**Broken placement**: A placement whose list cannot be read: its list file
+is missing. It has no known repositories, but all of them lie beneath its
+anchor, so only a selection whose location touches that anchor fails.
+`herd tree` shows it as broken. _Avoid_: Failed row, disabled placement
 
 **Ignored list**: A list in the configuration directory that nothing places:
 `:checkouts` rows are written, none reads it, and `:checkout-defaults` sets
@@ -82,8 +81,8 @@ targeting
 **Filter registry**: The named filters `config.jdn` defines, each a list
 filter or a checkout filter. _Avoid_: Filter table, filter map
 
-**List filter**: A named JMESPath expression that narrows a repository list
-before it is read into the catalog. _Avoid_: Name filter, jp filter
+**List filter**: A named Janet function that narrows a repository list
+before it is read into the catalog. _Avoid_: Name filter, Janet filter
 
 **Checkout filter**: A named shell command, or a command given with `-f`,
 that keeps the repositories it succeeds in. _Avoid_: Shell filter, sh filter

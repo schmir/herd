@@ -57,8 +57,7 @@
 
 (def- broken-notes
   "What the tree says of a broken placement, by the kind of the problem."
-  {:no-filter-program "needs jp"
-   :no-list-file "list file missing"})
+  {:no-list-file "list file missing"})
 
 (defn- filesystem-trie
   ``Arrange the anchors of `placements` into a trie, and the repositories of

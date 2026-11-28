@@ -6,8 +6,8 @@ gives them.
   $ . "$TESTDIR/setup.sh"
   $ cat >"$CONFIG/config.jdn" <<'JDN'
   > {:commands {"greet" {:command "echo hi" :description "Say hi."}}
-  >  :filters {"tier1"  {:jp "[?tier == `1`]"}
-  >            "tier2"  {:jp "[?tier == `2`]" :doc "Repositories of the second tier."}}}
+  >  :filters {"tier1"  {:janet `(fn [e] (= (e "tier") 1))`}
+  >            "tier2"  {:janet `(fn [e] (= (e "tier") 2))` :doc "Repositories of the second tier."}}}
   > JDN
   $ command -v fish > /dev/null || exit 80
   $ fish_offers() { fish -c 'herd completions fish | source; complete -C "$argv"' "$*"; }
@@ -20,7 +20,7 @@ gives them.
   >   done
   > done
   $ fish_offers 'herd list -f '
-  tier1\t[?tier == `1`] (esc)
+  tier1\t(fn [e] (= (e "tier") 1)) (esc)
   tier2\tRepositories of the second tier. (esc)
   $ fish_offers 'herd '
   clone\tCheck out the configured repositories beneath a path. (esc)

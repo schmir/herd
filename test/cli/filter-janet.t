@@ -1,17 +1,16 @@
 A Janet filter is a function that keeps an entry when it answers with a true
-value. It needs no jp.
+value.
 
   $ . "$TESTDIR/setup.sh"
   $ two_repos
   $ cd "$HOME"
-  $ mkdir nojp
   $ cat >"$CONFIG/config.jdn" <<'JDN'
   > {:filters {"platform" {:janet "(fn [entry] (= (entry \"group\") \"platform\"))"
   >                       :doc "Platform repositories"}
   >            "broken" {:janet "(fn [entry"}}}
   > JDN
 
-  $ env PATH="$ROOT/nojp" "$HERD" list -f platform | sed "s|$ROOT|\$ROOT|g"
+  $ herd list -f platform | sed "s|$ROOT|\$ROOT|g"
   missing\t$ROOT/home/src/api\t$ROOT/origins/api (esc)
   $ herd list -x platform
   missing\t$ROOT/home/src/web\t$ROOT/origins/web (esc)
@@ -45,7 +44,7 @@ define the filters NAME. herd finds them without running the file.
 A name in both files is an error.
 
   $ cat >"$CONFIG/config.jdn" <<'JDN'
-  > {:filters {"web" "[?a]"}}
+  > {:filters {"web" {:sh "true"}}}
   > JDN
   $ herd list -f web 2>&1 | sed "s|$ROOT|\$ROOT|g"
   Configuration error: $ROOT/home/.config/herd/config.jdn: filter "web" is in :filters and in filter.janet

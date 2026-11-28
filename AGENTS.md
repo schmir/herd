@@ -64,7 +64,8 @@ fetches the Janet and spork versions pinned in `pins.env`.
 - Selection pipeline: `location.janet` narrows by filesystem location, then
   `stages.janet` narrows by state (dirty/clean) and checkout filters (shell
   commands), using `named-filters.janet` and `selection.janet`. List filters
-  are JMESPath expressions run by `jp`.
+  are Janet functions, from `:janet` entries or from `define-filter` forms
+  in `filter.janet`.
 - Execution: `run.janet`, `clone.janet`, `survey.janet` and `sample.janet`
   do the per-repository work through `parallel.janet` (job pool with
   progress display and spinner). `process.janet` wraps subprocesses;

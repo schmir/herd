@@ -36,10 +36,10 @@
 (defn test-render-colors-a-broken-placement-red
   "With color, a broken placement is wholly red; without, it is plain."
   []
-  (def broken [{:label "/srv/p/" :note " (l.json [broken: needs jp])" :broken? true :children []}])
-  (assert (= "\e[31m/srv/p/ (l.json [broken: needs jp])\e[0m" (first (tree/render broken true)))
+  (def broken [{:label "/srv/p/" :note " (l.json [broken: list file missing])" :broken? true :children []}])
+  (assert (= "\e[31m/srv/p/ (l.json [broken: list file missing])\e[0m" (first (tree/render broken true)))
           "a broken placement is red")
-  (assert (= "/srv/p/ (l.json [broken: needs jp])" (first (tree/render broken)))
+  (assert (= "/srv/p/ (l.json [broken: list file missing])" (first (tree/render broken)))
           "and plain without color"))
 
 (defn test-from-paths-draws-the-paths-below-their-common-directory

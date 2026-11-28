@@ -782,7 +782,7 @@
                 {:filters {"c" {:sh "true"}}
                  :checkout-defaults {:use-filters ["!c"]}}))
 (assert-error "a filter name cannot start with \"!\""
-              (config/configured-repository-settings {:filters {"!a" "[?a]"}}))
+              (config/configured-repository-settings {:filters {"!a" {:sh "true"}}}))
 (assert (deep= @[{:name "a" :exclude? false} {:name "b" :exclude? true}]
                ((first (config/resolve-checkout-rows "/l.json" [{:anchor "/srv"
                                                                  :use-filters ["a" "!b"]}]))
@@ -794,10 +794,10 @@
                  (config/validate-checkout-defaults {:use-filters ["active"]}))
 
 (let [settings (config/configured-repository-settings
-                 {:filters {"a" "[?a]" "b" {:jp "[?b]"} "c" {:sh "true"}}})]
+                 {:filters {"a" {:janet "(fn [e] true)"} "b" {:janet "(fn [e] false)"} "c" {:sh "true"}}})]
   (assert (and (named-filters/list-filter? (settings :filters) "a")
                (named-filters/list-filter? (settings :filters) "b"))
-          "strings and :jp filters are the JMESPath expressions")
+          "Janet filters are the list filters")
   (assert (= "true" (named-filters/checkout-filter-command (settings :filters) "c"))
           "shell filters keep their commands in the same registry")
   (assert (nil? (settings :sh-filters)) "there is one registry, not two"))
@@ -816,19 +816,19 @@
               (config/configured-repository-settings {:checkout-defaults {:use-filters ["absent"]}}))
 (let [message (error-message
                 (fn [] (config/configured-repository-settings
-                         {:filters {"active" "[?a]"}
+                         {:filters {"active" {:janet "(fn [e] true)"}}
                           :checkouts [{:list "work.json" :use-filters ["typo"]}]})))]
   (assert (and message (string/find `"typo"` message))
           "an unknown filter is named rather than the whole row"))
 
 (let [settings (config/configured-repository-settings
-                 {:filters {"active" "[?a]" "platform" "[?b]"}
+                 {:filters {"active" {:janet "(fn [e] true)"} "platform" {:janet "(fn [e] false)"}}
                   :checkout-defaults {:use-filters ["active"]}
                   :checkouts [{:list "work.json"}
                               {:list "work.json" :use-filters ["platform"]}
                               {:list "work.json" :use-filters []}]})
       checkouts (config/checkout-rows-for-list settings "work.json")]
-  (assert (deep= {"active" "[?a]" "platform" "[?b]"} (settings :filters))
+  (assert (deep= {"active" {:janet "(fn [e] true)"} "platform" {:janet "(fn [e] false)"}} (settings :filters))
           "the registry is carried with the settings")
   (assert (deep= ["active"] ((checkouts 0) :use-filters))
           "a row that names no filter inherits the default one")
@@ -1281,56 +1281,15 @@
                          ([err] err)))
           (string "a list path " path " is rejected")))
 
-# A placement whose filters cannot run is recorded as broken, not failed, when
-# asked to, and costs the rest of the list nothing.
-(let [dir (fixture)
-      configuration (string dir "/config/herd")
-      config (string configuration "/repos.json")
-      home (os/getenv "HOME")
-      path (os/getenv "PATH")]
-  (sh/create-dirs configuration)
-  (write-config config [{:path "alpha" :ssh_url "a"}])
-  (os/setenv "HOME" dir)
-  (os/setenv "PATH" (string dir "/no-such-bin"))
-  (def settings
-    (config/configured-repository-settings
-      {:filters {"some" "[?path]"}
-       :checkouts [{:list "repos.json" :anchor "plain"}
-                   {:list "repos.json" :anchor "filtered" :use-filters ["some"]}]}))
-  (let [catalog (config/load-repository-catalog configuration settings)]
-    (assert (deep= @[(string dir "/plain/alpha")]
-                   (map (fn [repository] (repository :path)) (catalog :repositories)))
-            "the placement without filters is still read")
-    (assert (= 1 (length (catalog :broken))) "one placement is broken")
-    (assert (= (string dir "/filtered") ((first (catalog :broken)) :anchor))
-            "the broken placement is named by its anchor")
-    (assert (string/find "needs jp on PATH" ((first (catalog :broken)) :message))
-            "and says what it needs"))
-  (os/setenv "PATH" path)
-  (os/setenv "HOME" home)
-  (sh/rm dir))
-
 # --- a list that is not decoded -----------------------------------------
 
 # A list is decoded only when a placement needs its entries, so a file that
 # does not parse fails only the reads that need it.
 (let [dir (fixture)
-      config (string dir "/repos.json")
-      empty-bin (string dir "/empty")
-      path (os/getenv "PATH")]
+      config (string dir "/repos.json")]
   (spit config "not json")
   (assert (deep= @[] (config/read-repository-list config @[]))
           "a list that no row places is not decoded")
-  (sh/create-dirs empty-bin)
-  (def placements
-    (defer (os/setenv "PATH" path)
-      (os/setenv "PATH" empty-bin)
-      (config/read-list-placements config @[{:anchor dir :use-filters ["any"]}]
-                                   {"any" "@"})))
-  (assert (deep= @[@[]] (map (fn [placement] (placement :repositories)) placements))
-          "a list whose placements cannot run their filters is not decoded")
-  (assert (= :no-filter-program (get-in placements [0 :broken :kind]))
-          "and the placement is recorded as broken")
   (assert (string/find "decode error"
                        (error-message (fn [] (config/read-repository-list config @[{:anchor dir}]))))
           "a placement that needs the entries still fails on them")
