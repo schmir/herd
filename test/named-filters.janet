@@ -56,12 +56,12 @@
 (defn- keeps-paths
   "A Janet filter that keeps the entries whose path is one of `wanted`."
   [& wanted]
-  {:janet (string "(fn [entry] (truthy? (index-of (entry \"path\") (quote " (string/format "%q" wanted) "))))")})
+  {:janet ~(fn [entry] (truthy? (index-of (entry "path") (quote ,wanted))))})
 
 (defn- logging
   "A Janet filter that appends `text` and a newline to `file` for each entry and keeps all."
   [file text]
-  {:janet (string "(fn [entry] (spit " (describe file) " " (describe (string text "\n")) " :a) true)")})
+  {:janet ~(fn [entry] (spit ,file ,(string text "\n") :a) true)})
 
 (defn- log-lines
   "The lines of the log `file`, or none when nothing was logged."
@@ -78,21 +78,27 @@
               (named-filters/validate-registry {"active" "[?schedules]"}))
 (assert-no-error "a filter can be a shell command or Janet source"
                  (named-filters/validate-registry
-                   {"a" {:janet "(fn [e] true)"} "b" {:sh "true"}}))
+                   {"a" {:janet '(fn [e] true)} "b" {:sh "true"}}))
 (assert-error "a filter dictionary needs a kind"
               (named-filters/validate-registry {"a" {}}))
 (assert-error "a filter dictionary cannot be both"
-              (named-filters/validate-registry {"a" {:janet "(fn [e] true)" :sh "true"}}))
+              (named-filters/validate-registry {"a" {:janet '(fn [e] true) :sh "true"}}))
 (assert-error "a filter dictionary rejects other keys"
               (named-filters/validate-registry {"a" {:sh "true" :other 1}}))
 (assert-error "a shell filter must not be empty"
               (named-filters/validate-registry {"a" {:sh ""}}))
-(assert-error "a Janet filter must be a string"
+(assert-error "a Janet filter must be a form"
               (named-filters/validate-registry {"a" {:janet 1}}))
+(assert-error "a Janet filter is not a string"
+              (named-filters/validate-registry {"a" {:janet "(fn [e] true)"}}))
+(assert-error "a Janet filter is not an empty form"
+              (named-filters/validate-registry {"a" {:janet '()}}))
+(assert-no-error "a Janet filter can be the name of a function"
+                 (named-filters/validate-registry {"a" {:janet 'truthy?}}))
 (assert-error "a filter name must not contain a colon"
               (named-filters/validate-registry {"a:b" {:sh "true"}}))
 (assert-no-error "a filter of any kind can have a :doc"
-                 (named-filters/validate-registry {"a" {:janet "(fn [e] true)" :doc "Has a."}
+                 (named-filters/validate-registry {"a" {:janet '(fn [e] true) :doc "Has a."}
                                                    "b" {:sh "true" :doc "Always."}}))
 (assert-error "a :doc alone is not a filter"
               (named-filters/validate-registry {"a" {:doc "Has a."}}))
@@ -107,7 +113,7 @@
 
 (def kinds-registry
   (named-filters/validate-registry
-    {"a" {:janet "(fn [e] true)"} "b" {:sh "false"} "c" {:sh "true"}}))
+    {"a" {:janet '(fn [e] true)} "b" {:sh "false"} "c" {:sh "true"}}))
 
 (assert (named-filters/list-filter? kinds-registry "a")
         "a :janet entry is a list filter")
@@ -128,7 +134,7 @@
         "each name is described by its source or command")
 (assert (deep= {"a" "Has a." "b" "Always." "c" "true"}
                (named-filters/descriptions
-                 {"a" {:janet "(fn [e] true)" :doc "Has a."} "b" {:sh "true" :doc "Always."} "c" {:sh "true"}}))
+                 {"a" {:janet '(fn [e] true) :doc "Has a."} "b" {:sh "true" :doc "Always."} "c" {:sh "true"}}))
         "a :doc describes the filter in place of the source or command")
 (assert (= "x" (named-filters/checkout-filter-command
                  {"a" {:sh "x" :doc "Has a."}} "a"))
@@ -137,8 +143,8 @@
 
 (def documented-registry
   (named-filters/validate-registry
-    {"long-name" {:janet "(fn [e] true)" :doc "Has a."} "b" {:sh "true" :doc "Always."}
-     "c" {:janet "(fn [e] true)"}}))
+    {"long-name" {:janet '(fn [e] true) :doc "Has a."} "b" {:sh "true" :doc "Always."}
+     "c" {:janet '(fn [e] true)}}))
 (assert (= "Has a." (named-filters/doc-of documented-registry "long-name"))
         "a filter has the :doc it was given")
 (assert (nil? (named-filters/doc-of documented-registry "c"))
@@ -177,11 +183,10 @@
 (def janet-registry
   (named-filters/validate-registry
     {"a-only" (keeps-paths "a")
-     "bad" {:janet "(fn [entry"}
-     "two" {:janet "(fn [e] true) 1"}
-     "value" {:janet "42"}
-     "boom" {:janet `(fn [entry] (error "boom"))`}
-     "later" {:janet "(def wanted \"a\") (fn [entry] (= wanted (entry \"path\")))"}}))
+     "two" {:janet '(do (fn [e] true) 1)}
+     "value" {:janet '(+ 40 2)}
+     "boom" {:janet '(fn [entry] (error "boom"))}
+     "later" {:janet '(do (def wanted "a") (fn [entry] (= wanted (entry "path"))))}}))
 
 (assert (named-filters/list-filter? janet-registry "a-only")
         "a :janet entry is a list filter")
@@ -196,8 +201,7 @@
 (assert (empty? (named-filters/narrow janet-registry entries (steps "a-only") (steps (exclude "a-only"))))
         "a filter and its exclusion leave nothing")
 
-(each [name text] [["bad" "not valid Janet"]
-                   ["two" "did not evaluate to a function"]
+(each [name text] [["two" "did not evaluate to a function"]
                    ["value" "did not evaluate to a function"]
                    ["boom" "boom"]]
   (def message
@@ -232,7 +236,7 @@
 (let [listing @[@{"path" "one" "tier" 1} @{"path" "two" "tier" 2}]
       registry (named-filters/validate-registry
                  {"one" (keeps-paths "one")
-                  "tier-2" {:janet `(fn [entry] (= 2 (entry "tier")))`}})
+                  "tier-2" {:janet '(fn [entry] (= 2 (entry "tier")))}})
       selected (fn [& items] (paths (named-filters/apply-filters listing (steps ;items) registry)))]
   (assert (deep= (selected "one" "tier-2") (selected "tier-2" "one"))
           "predicates commute, so naming them either way round agrees")
@@ -345,7 +349,7 @@
   (def one (path/join dir "one"))
   (def two (path/join dir "two"))
   (def filters {"a\0b" (keeps-paths "x")
-                "a" {:janet "(fn [entry] true)"}
+                "a" {:janet '(fn [entry] true)}
                 "b" (keeps-paths "y")})
   (spit config `[{"path": "x", "ssh_url": "u"}, {"path": "y", "ssh_url": "u"}]`)
   (assert (deep= @[(path/join one "x") (path/join two "y")]

@@ -794,7 +794,7 @@
                  (config/validate-checkout-defaults {:use-filters ["active"]}))
 
 (let [settings (config/configured-repository-settings
-                 {:filters {"a" {:janet "(fn [e] true)"} "b" {:janet "(fn [e] false)"} "c" {:sh "true"}}})]
+                 {:filters {"a" {:janet '(fn [e] true)} "b" {:janet '(fn [e] false)} "c" {:sh "true"}}})]
   (assert (and (named-filters/list-filter? (settings :filters) "a")
                (named-filters/list-filter? (settings :filters) "b"))
           "Janet filters are the list filters")
@@ -816,19 +816,19 @@
               (config/configured-repository-settings {:checkout-defaults {:use-filters ["absent"]}}))
 (let [message (error-message
                 (fn [] (config/configured-repository-settings
-                         {:filters {"active" {:janet "(fn [e] true)"}}
+                         {:filters {"active" {:janet '(fn [e] true)}}
                           :checkouts [{:list "work.json" :use-filters ["typo"]}]})))]
   (assert (and message (string/find `"typo"` message))
           "an unknown filter is named rather than the whole row"))
 
 (let [settings (config/configured-repository-settings
-                 {:filters {"active" {:janet "(fn [e] true)"} "platform" {:janet "(fn [e] false)"}}
+                 {:filters {"active" {:janet '(fn [e] true)} "platform" {:janet '(fn [e] false)}}
                   :checkout-defaults {:use-filters ["active"]}
                   :checkouts [{:list "work.json"}
                               {:list "work.json" :use-filters ["platform"]}
                               {:list "work.json" :use-filters []}]})
       checkouts (config/checkout-rows-for-list settings "work.json")]
-  (assert (deep= {"active" {:janet "(fn [e] true)"} "platform" {:janet "(fn [e] false)"}} (settings :filters))
+  (assert (deep= {"active" {:janet '(fn [e] true)} "platform" {:janet '(fn [e] false)}} (settings :filters))
           "the registry is carried with the settings")
   (assert (deep= ["active"] ((checkouts 0) :use-filters))
           "a row that names no filter inherits the default one")

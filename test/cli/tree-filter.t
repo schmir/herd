@@ -7,7 +7,7 @@ repositories the filter keeps are drawn.
   >  {"path": "web", "clone_url": "web-url"}]
   > JSON
   $ cat >"$CONFIG/config.jdn" <<'JDN'
-  > {:filters {"platform" {:janet `(fn [e] (= (e "group") "platform"))`}}
+  > {:filters {"platform" {:janet (fn [e] (= (e "group") "platform"))}}
   >  :checkouts [{:list "repos.json" :anchor "/srv/all"}
   >              {:list "repos.json" :anchor "/srv/platform" :use-filters ["platform"]}]}
   > JDN
@@ -23,8 +23,8 @@ A row can exclude a filter with "!name", and keeps what the filter leaves
 out. It mixes with plain names in the order written.
 
   $ cat >"$CONFIG/config.jdn" <<'JDN'
-  > {:filters {"platform" {:janet `(fn [e] (= (e "group") "platform"))`}
-  >            "all" {:janet "(fn [e] true)"}}
+  > {:filters {"platform" {:janet (fn [e] (= (e "group") "platform"))}
+  >            "all" {:janet (fn [e] true)}}
   >  :checkouts [{:list "repos.json" :anchor "/srv/other" :use-filters ["!platform"]}
   >              {:list "repos.json" :anchor "/srv/none" :use-filters ["all" "!all"]}]}
   > JDN

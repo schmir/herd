@@ -25,10 +25,10 @@ configuration defines are offered too.
 
   $ cat >"$CONFIG/config.jdn" <<'JDN'
   > {:commands {"greet" {:command "echo hi" :description "Say hi."}}
-  >  :filters {"tier1"  {:janet `(fn [e] (= (e "tier") 1))`}
-  >            "active" {:janet `(fn [e] (e "active"))`}
+  >  :filters {"tier1"  {:janet (fn [e] (= (e "tier") 1))}
+  >            "active" {:janet (fn [e] (e "active"))}
   >            "has-readme" {:sh "test -f README.md"}
-  >            "tier2"  {:janet `(fn [e] (= (e "tier") 2))` :doc "Repositories of the second tier."}
+  >            "tier2"  {:janet (fn [e] (= (e "tier") 2)) :doc "Repositories of the second tier."}
   >            "has-tests" {:sh "test -d test" :doc "Has a test directory."}}}
   > JDN
   $ herd completions commands

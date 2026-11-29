@@ -86,7 +86,7 @@ Filters see an inline list as the JSON a file would hold, with the URL
 under clone_url.
 
   $ cat >"$CONFIG/config.jdn" <<'EOF'
-  > {:filters {"platform" {:janet `(fn [e] (= (e "group") "platform"))`}}
+  > {:filters {"platform" {:janet (fn [e] (= (e "group") "platform"))}}
   >  :checkouts [{:list [{:path "api" :clone-url "api-url" :group "platform"}
   >                     {:path "web" :clone-url "web-url" :group "other"}]
   >               :anchor "work" :use-filters ["platform"]}]}
@@ -94,7 +94,7 @@ under clone_url.
   $ herd list -a -C /
   missing\t$ROOT/home/work/api\tapi-url (esc)
   $ cat >"$CONFIG/config.jdn" <<'EOF'
-  > {:filters {"has-url" {:janet `(fn [e] (= (e "clone_url") "web-url"))`}}
+  > {:filters {"has-url" {:janet (fn [e] (= (e "clone_url") "web-url"))}}
   >  :checkouts [{:list [{:path "api" :clone-url "api-url"}
   >                     {:path "web" :clone-url "web-url"}]
   >               :anchor "work" :use-filters ["has-url"]}]}

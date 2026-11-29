@@ -345,23 +345,24 @@ fails on it only when its working location is inside the placement's anchor.
 `:filters` maps names to a Janet function or a shell command:
 
 ```janet
-{:filters {"mine" {:janet ``(fn [entry] (string/has-prefix? "team/" (entry "path")))``}
+{:filters {"mine" {:janet (fn [entry] (string/has-prefix? "team/" (entry "path")))}
            "healthy" {:sh "test -f .healthy"}}}
 ```
 
-`{:janet SOURCE}` defines a list filter. `SOURCE` is Janet forms whose last
-one evaluates to a function; earlier forms can define what it uses. herd
-calls the function with each entry of the list, as decoded JSON with string
-keys, and keeps the entry when the function answers with a value other than
-`nil` or `false`. A field a list does not carry reads as `nil`. The function
-runs in a fresh Janet environment, and an error it raises fails the filter.
-`{:sh COMMAND}` defines a checkout filter. Every dictionary form can also
-hold `:doc`, a non-empty string of one line. `herd completions filters`
-prints it in place of the source or command, so shell completion shows it.
-The help of each command that takes `-f` ends with the filters that the
-command can name, each with its `:doc`; a filter without one shows its name
-only. Checkout filters run in the checkout and keep repositories for which
-the command succeeds.
+`{:janet FORM}` defines a list filter. `FORM` is one Janet form, written as
+data and not as a string, that evaluates to a function. To define what the
+function uses, write `(do (def ...) (fn [entry] ...))`. A string is an
+error. herd calls the function with each entry of the list, as decoded JSON
+with string keys, and keeps the entry when the function answers with a value
+other than `nil` or `false`. A field a list does not carry reads as `nil`.
+The function runs in a fresh Janet environment, and an error it raises fails
+the filter. `{:sh COMMAND}` defines a checkout filter. Every dictionary form
+can also hold `:doc`, a non-empty string of one line.
+`herd completions filters` prints it in place of the form or command, so
+shell completion shows it. The help of each command that takes `-f` ends
+with the filters that the command can name, each with its `:doc`; a filter
+without one shows its name only. Checkout filters run in the checkout and
+keep repositories for which the command succeeds.
 
 `:use-filters` on a checkout row accepts list filters only. A name written
 as `"!name"` keeps what that filter leaves out, as `-x` does. A filter name
@@ -399,8 +400,8 @@ herd finds the top-level `define-filter` forms by reading the file, and runs
 the file only when a command applies one of its filters. The first line of
 the docstring is the `:doc` of the filter. The file can hold other
 definitions for the filters to use. `define-filter` is also available in
-`:janet` sources. A name defined both here and in `:filters` is an error.
-The file is read only when `config.jdn` exists.
+`:janet` forms. A name defined both here and in `:filters` is an error. The
+file is read only when `config.jdn` exists.
 
 ### Custom commands
 

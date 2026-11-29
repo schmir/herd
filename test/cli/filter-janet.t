@@ -5,9 +5,9 @@ value.
   $ two_repos
   $ cd "$HOME"
   $ cat >"$CONFIG/config.jdn" <<'JDN'
-  > {:filters {"platform" {:janet "(fn [entry] (= (entry \"group\") \"platform\"))"
+  > {:filters {"platform" {:janet (fn [entry] (= (entry "group") "platform"))
   >                       :doc "Platform repositories"}
-  >            "broken" {:janet "(fn [entry"}}}
+  >            "broken" {:janet (fn [entry] (no-such-function entry))}}}
   > JDN
 
   $ herd list -f platform | sed "s|$ROOT|\$ROOT|g"
@@ -17,8 +17,22 @@ value.
 
 A filter that does not compile fails with its name.
 
-  $ herd list -f broken 2>&1 | grep -c 'filter "broken" is not valid Janet'
+  $ herd list -f broken 2>&1 | grep -c 'filter "broken" failed to compile'
   1
+
+A filter is Janet data in the settings file, so a form that is not complete
+makes the whole settings file invalid, and a string is not a filter.
+
+  $ cat >"$CONFIG/config.jdn" <<'JDN'
+  > {:filters {"broken" {:janet (fn [entry}}}
+  > JDN
+  $ herd list -f broken 2>&1 | head -1 | grep -c 'config.jdn'
+  1
+  $ cat >"$CONFIG/config.jdn" <<'JDN'
+  > {:filters {"text" {:janet "(fn [entry] true)"}}}
+  > JDN
+  $ herd list -f text 2>&1 | sed "s|$ROOT|\$ROOT|g"
+  Configuration error: $ROOT/home/.config/herd/config.jdn: filter "text" needs a Janet form in :janet, such as (fn [entry] ...), and not a string
 
 The forms (define-filter NAME ...) of filter.janet beside the settings file
 define the filters NAME. herd finds them without running the file.

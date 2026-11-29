@@ -6,10 +6,10 @@ completed go in COMP_WORDS, and the script leaves its offers in COMPREPLY.
   $ . "$TESTDIR/setup.sh"
   $ cat >"$CONFIG/config.jdn" <<'JDN'
   > {:commands {"greet" {:command "echo hi" :description "Say hi."}}
-  >  :filters {"tier1"  {:janet `(fn [e] (= (e "tier") 1))`}
-  >            "active" {:janet `(fn [e] (e "active"))`}
+  >  :filters {"tier1"  {:janet (fn [e] (= (e "tier") 1))}
+  >            "active" {:janet (fn [e] (e "active"))}
   >            "has-readme" {:sh "test -f README.md"}
-  >            "tier2"  {:janet `(fn [e] (= (e "tier") 2))` :doc "Repositories of the second tier."}
+  >            "tier2"  {:janet (fn [e] (= (e "tier") 2)) :doc "Repositories of the second tier."}
   >            "has-tests" {:sh "test -d test" :doc "Has a test directory."}}}
   > JDN
   $ mkdir -p src/lib

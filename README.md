@@ -120,7 +120,7 @@ settings:
    :anchor "personal"}]
 
  :filters
- {"active" {:janet `(fn [entry] (not (entry "archived")))`}}
+ {"active" {:janet (fn [entry] (not (entry "archived")))}}
 
  :commands
  {"update" {:command "jj git fetch && jj up"
@@ -247,20 +247,23 @@ Filters are named in `:filters`, and everything else refers to them by name:
 
 ```janet
 {:filters
- {"active"   {:janet `(fn [entry] (not (entry "archived")))`}
-  "platform" {:janet `(fn [entry] (= (entry "group") "platform"))`}
-  "reviewed" {:janet `(fn [entry] (> (get entry "approvals" 0) 0))`}}
+ {"active"   {:janet (fn [entry] (not (entry "archived")))}
+  "platform" {:janet (fn [entry] (= (entry "group") "platform"))}
+  "reviewed" {:janet (fn [entry] (> (get entry "approvals" 0) 0))}}
 
  :checkouts
  [{:list "repos.json" :anchor "src"     :use-filters ["active" "reviewed"]}
   {:list "repos.json" :anchor "archive" :use-filters []}]}
 ```
 
-`{:janet SOURCE}` holds Janet source whose last form evaluates to the
-function; earlier forms can define what it uses. The source runs in a fresh
-Janet environment with the core library, and an error that the function
-raises fails the filter. A name nothing defines is an error rather than a
-selection that quietly matches nothing.
+`{:janet FORM}` holds a Janet form that evaluates to the function. The form
+is data in `config.jdn`, as it is anywhere in Janet, so it needs no quotes
+and an editor can match its parentheses. Write several definitions as
+`(do (def limit 3) (fn [entry] ...))`, or put them in `filter.janet`. The
+form runs in a fresh Janet environment with the core library, and an error
+that the function raises fails the filter. A string is not a filter: write
+the form itself. A name nothing defines is an error rather than a selection
+that quietly matches nothing.
 
 A file named `filter.janet` beside `config.jdn` can define filters without
 an entry in `:filters`, with `define-filter`:
@@ -336,18 +339,18 @@ with no `group`, and
 #### Shell filters
 
 A filter can also ask the checkout itself. Say what a filter is by writing
-it as a dictionary: `{:janet source}` for a Janet function, `{:sh command}`
+it as a dictionary: `{:janet form}` for a Janet function, `{:sh command}`
 for a shell command.
 
 ```janet
 {:filters
- {"repoactive"   {:janet `(fn [entry] (truthy? (some |(string/has-prefix? "repoactive-" ($ "name")) (or (entry "schedules") []))))`}
+ {"repoactive"   {:janet (fn [entry] (truthy? (some |(string/has-prefix? "repoactive-" ($ "name")) (or (entry "schedules") []))))}
   "has-makefile" {:sh "test -f Makefile"}}}
 ```
 
 A dictionary can also hold `:doc`, one line that says what the filter is
-for. Shell completion shows it next to the filter name, in place of the
-source or command. The help of a command that takes `-f`, such as
+for. Shell completion shows it next to the filter name, in place of the form
+or command. The help of a command that takes `-f`, such as
 `herd list --help`, lists the filters with it:
 
 ```janet

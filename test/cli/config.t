@@ -257,21 +257,21 @@ Filters, and the rows and defaults that name them.
   $ settings '{:checkouts [{:list "repos.json" :use-filters ["!"]}]}'
   Configuration error: $ROOT/home/.config/herd/config.jdn: :checkouts row 0 names an invalid filter "!"; expected a filter name after "!"
   [1]
-  $ settings '{:filters {"active" {:janet "(fn [e] true)"}} :checkouts [{:list "repos.json" :use-filters ["typo"]}]}'
+  $ settings '{:filters {"active" {:janet (fn [e] true)}} :checkouts [{:list "repos.json" :use-filters ["typo"]}]}'
   Configuration error: $ROOT/home/.config/herd/config.jdn: :checkouts row for "repos.json" names an unknown filter "typo"
   [1]
   $ settings '{:checkout-defaults {:use-filters ["absent"]}}'
   Configuration error: $ROOT/home/.config/herd/config.jdn: :checkout-defaults names an unknown filter "absent"
   [1]
 
-A filter says what it is: a shell command in :sh, or Janet source in :janet,
+A filter says what it is: a shell command in :sh, or a Janet form in :janet,
 exactly one of them.
 
-  $ settings '{:filters {"a" {:janet "(fn [e] true)"} "b" {:sh "true"}}}'
+  $ settings '{:filters {"a" {:janet (fn [e] true)} "b" {:sh "true"}}}'
   $ settings '{:filters {"a" {}}}'
   Configuration error: $ROOT/home/.config/herd/config.jdn: filter "a" needs exactly one of :sh and :janet
   [1]
-  $ settings '{:filters {"a" {:janet "(fn [e] true)" :sh "true"}}}'
+  $ settings '{:filters {"a" {:janet (fn [e] true) :sh "true"}}}'
   Configuration error: $ROOT/home/.config/herd/config.jdn: filter "a" needs exactly one of :sh and :janet
   [1]
   $ settings '{:filters {"a" {:sh ""}}}'

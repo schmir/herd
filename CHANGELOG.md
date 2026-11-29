@@ -9,12 +9,13 @@
   SIGINT before herd exits. A program that is not found now exits 127 with
   `NAME: No such file or directory`, in place of the message of `sh`.
 - List filters are now Janet functions, and herd no longer runs `jp`. Write
-  a filter as `{:janet SOURCE}`. The function takes an entry and keeps it
-  when it answers with a true value. A `(define-filter NAME ...)` form in
-  `filter.janet` beside `config.jdn` defines the filter `NAME`. A JMESPath
-  filter, a plain string in `:filters` or `{:jp EXPRESSION}`, is now an
-  error. Rewrite each as a Janet function. `herd tree` no longer shows
-  `broken: needs jp`.
+  a filter as `{:janet FORM}`, with a Janet form such as `(fn [entry] ...)`
+  written as data in `config.jdn`, and not as a string. The function takes
+  an entry and keeps it when it answers with a true value. A
+  `(define-filter NAME ...)` form in `filter.janet` beside `config.jdn`
+  defines the filter `NAME`. A JMESPath filter, a plain string in `:filters`
+  or `{:jp EXPRESSION}`, is now an error. Rewrite each as a Janet function.
+  `herd tree` no longer shows `broken: needs jp`.
 - The progress display no longer flickers. herd now repaints it in one
   write, without first erasing it.
 - The bash completion script now offers the options of `herd completions`.

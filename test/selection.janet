@@ -251,7 +251,7 @@
 (def filter-settings
   (config/configured-repository-settings
     {:checkouts [{:list "repos.json" :anchor "/srv"}]
-     :filters {"foo" {:janet `(fn [e] (= (e "ssh_url") "foo"))`} "none" {:janet "(fn [e] false)"}}}))
+     :filters {"foo" {:janet '(fn [e] (= (e "ssh_url") "foo"))} "none" {:janet '(fn [e] false)}}}))
 
 (def empty-dir (path/join config-dir "empty"))
 (sh/create-dirs empty-dir)
@@ -273,7 +273,7 @@
                             (config/configured-repository-settings
                               {:checkouts [{:list "repos.json" :anchor "/srv"
                                             :use-filters ["none"]}]
-                               :filters {"none" {:janet "(fn [e] false)"}}})))
+                               :filters {"none" {:janet '(fn [e] false)}}})))
           "a checkout row's filter is blamed when no name was given")
   (assert (deep= {:kind :empty-catalog}
                  (reason-of {:at-path "/srv" :directory empty-dir}
@@ -309,7 +309,7 @@
 (def mixed-settings
   (config/configured-repository-settings
     {:checkouts [{:list "repos.json" :anchor "/srv"}]
-     :filters {"foo" {:janet `(fn [e] (= (e "ssh_url") "foo"))`} "marked" {:sh "test -f marker"}}}))
+     :filters {"foo" {:janet '(fn [e] (= (e "ssh_url") "foo"))} "marked" {:sh "test -f marker"}}}))
 
 (defn test-filter-values-are-classified
   "-f takes a list filter, a checkout filter's name, or a command, in order."

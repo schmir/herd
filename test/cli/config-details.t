@@ -44,7 +44,13 @@ colon that starts its arguments.
   Configuration error: $ROOT/home/.config/herd/config.jdn: filter "a" needs exactly one of :sh and :janet
   [1]
   $ settings '{:filters {"a" {:janet 1}}}'
-  Configuration error: $ROOT/home/.config/herd/config.jdn: filter "a" needs a non-empty string in :janet
+  Configuration error: $ROOT/home/.config/herd/config.jdn: filter "a" needs a Janet form in :janet, such as (fn [entry] ...), and not a string
+  [1]
+  $ settings '{:filters {"a" {:janet "(fn [e] true)"}}}'
+  Configuration error: $ROOT/home/.config/herd/config.jdn: filter "a" needs a Janet form in :janet, such as (fn [entry] ...), and not a string
+  [1]
+  $ settings '{:filters {"a" {:sh ""}}}'
+  Configuration error: $ROOT/home/.config/herd/config.jdn: filter "a" needs a non-empty string in :sh
   [1]
   $ settings '{:filters {"a:b" {:sh "true"}}}'
   Configuration error: $ROOT/home/.config/herd/config.jdn: filter "a:b" contains ":", which -f reads as the start of the arguments of a filter

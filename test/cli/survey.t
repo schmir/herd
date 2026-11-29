@@ -61,7 +61,7 @@ A filter narrows the configured side only. A repository it leaves out is
 still configured, so it is not extra.
 
   $ cat >"$CONFIG/config.jdn" <<'EOF'
-  > {:filters {"platform" {:janet `(fn [e] (= (e "group") "platform"))`}}}
+  > {:filters {"platform" {:janet (fn [e] (= (e "group") "platform"))}}}
   > EOF
   $ herd list --ok --extra -f platform
   ok\t$ROOT/home/src/api\t$ROOT/origins/api (esc)
@@ -73,7 +73,7 @@ meant to be there.
 
   $ git clone -q "$ROOT/origins/web" src/web
   $ cat >"$CONFIG/config.jdn" <<'EOF'
-  > {:filters {"platform" {:janet `(fn [e] (= (e "group") "platform"))`}}
+  > {:filters {"platform" {:janet (fn [e] (= (e "group") "platform"))}}
   >  :checkouts [{:list "repos.json" :use-filters ["platform"]}]}
   > EOF
   $ herd list --extra

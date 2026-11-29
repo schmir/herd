@@ -8,7 +8,7 @@ A filter can also be a shell command, and the two kinds mix under -f. The
 Janet ones narrow the lists first, and the commands run in what is left.
 
   $ cat >"$CONFIG/config.jdn" <<'EOF'
-  > {:filters {"platform" {:janet `(fn [e] (= (e "group") "platform"))`}
+  > {:filters {"platform" {:janet (fn [e] (= (e "group") "platform"))}
   >            "has-marker" {:sh "test -f marker"}}}
   > EOF
   $ herd clone >/dev/null
@@ -48,7 +48,7 @@ arguments on as -f does. Only the second checkout has a file named "a b".
   ok\t$ROOT/home/src/api\t$ROOT/origins/api (esc)
   $ rm "src/web/a b"
   $ cat >"$CONFIG/config.jdn" <<'EOF'
-  > {:filters {"platform" {:janet `(fn [e] (= (e "group") "platform"))`}
+  > {:filters {"platform" {:janet (fn [e] (= (e "group") "platform"))}
   >            "has-marker" {:sh "test -f marker"}}}
   > EOF
   $ rm src/api/a src/api/b src/web/a
