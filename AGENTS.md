@@ -90,5 +90,7 @@ fetches the Janet and spork versions pinned in `pins.env`.
 - Add a `CHANGELOG.md` entry under `Unreleased` for user-visible changes. A
   release renames that heading to the version and date.
 - Known defects and gaps go in `KNOWN-ISSUES.md`.
+- Write an anonymous function in Janet as `(fn [x] ...)`. Do not use the
+  `|(... $ ...)` shorthand.
 - Janet docstrings and comments in this repo use Simplified Technical
   English (STE100) in plain text, with no RST or Sphinx markup.
