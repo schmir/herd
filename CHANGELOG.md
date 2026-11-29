@@ -6,8 +6,10 @@
   terminal itself, such as `sudo` or an old `ssh`, now fails at once instead
   of waiting for an answer behind the progress display. The first Ctrl-C
   still lets the commands that are running finish. The second one sends them
-  SIGINT before herd exits. A program that is not found now exits 127 with
-  `NAME: No such file or directory`, in place of the message of `sh`.
+  SIGINT before herd exits. SIGTERM and SIGHUP, as a closing terminal sends,
+  end herd at once, and herd passes them on to the commands. A program that
+  is not found now exits 127 with `NAME: No such file or directory`, in
+  place of the message of `sh`.
 - List filters are now Janet functions, and herd no longer runs `jp`. Write
   a filter as `{:janet FORM}`, with a Janet form such as `(fn [entry] ...)`
   written as data in `config.jdn`, and not as a string. The function takes

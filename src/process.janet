@@ -37,10 +37,12 @@
   @{})
 
 (defn interrupt-all
-  "Send SIGINT to each child that capture is running, and what they started."
-  []
+  ``Send `signal`, a number that is SIGINT unless given, to each child that
+  capture is running, and to what they started.``
+  [&opt signal]
+  (default signal 2)
   (each pid (keys running)
-    (spawn/kill pid 2)))
+    (spawn/kill pid signal)))
 
 (defn capture
   ``Run `args` to completion and return what it did as `{:status :out :err}`.

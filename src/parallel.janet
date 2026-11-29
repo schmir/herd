@@ -197,8 +197,21 @@
   and removing a handler again leaves the signal ignored rather than restoring
   the default. During a run the first interrupt stops it claiming
   repositories; asked a second time, or asked once the run is over, there is
-  nothing left to wind down and this exits.``
+  nothing left to wind down and this exits.
+
+  SIGTERM and SIGHUP, which a closing terminal sends, end the run at once.
+  Each command has a session of its own, so it does not get them from the
+  terminal, and would run on with nobody to read what it writes. This passes
+  the signal on to each command before it exits, with 128 plus the signal as
+  its status.``
   [progress]
+  (each [name number] [[:term 15] [:hup 1]]
+    (os/sigaction name
+                  (fn []
+                    (erase progress)
+                    (file/flush stderr)
+                    (process/interrupt-all number)
+                    (os/exit (+ 128 number)))))
   (os/sigaction :int
                 (fn []
                   (when (or (progress :interrupted?) (not (progress :running?)))

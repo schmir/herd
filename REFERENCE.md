@@ -521,4 +521,7 @@ The first Ctrl-C starts no further repositories, lets active operations
 finish, and then exits 130. A second Ctrl-C sends SIGINT to the process
 group of each active command, so it reaches the programs the command
 started, and exits 130 immediately. The terminal sends Ctrl-C to herd only,
-because each command runs in a session of its own.
+because each command runs in a session of its own. SIGTERM and SIGHUP, which
+a closing terminal sends, end herd at once with status 143 and 129. herd
+sends the same signal to the process group of each active command first, so
+no command runs on unseen.
