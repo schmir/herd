@@ -3,6 +3,7 @@
 # By bare name, not `./access`: the module is found on the module path, in
 # lib/, not beside this file.
 (import access)
+(import spawn)
 
 (defn find-executable
   "Find an executable file by searching the process PATH."
@@ -29,40 +30,71 @@
    "SSH_ASKPASS" "false"
    "SSH_ASKPASS_REQUIRE" "force"})
 
+(def- running
+  ``The pids of the children that capture started and has not finished. A child
+  has a session of its own, so the interrupt of the terminal does not reach
+  it, and herd passes it on.``
+  @{})
+
+(defn interrupt-all
+  "Send SIGINT to each child that capture is running, and what they started."
+  []
+  (each pid (keys running)
+    (spawn/kill pid 2)))
+
 (defn capture
   ``Run `args` to completion and return what it did as `{:status :out :err}`.
-  `flags` are os/spawn's and `env` its too, except that the variables in it add
-  to herd's environment rather than replace it, a variable that is false
-  removes it, and that stdout and stderr are
-  always pipes this reads: a child writing more than a pipe buffer holds would
-  block forever on one nobody drains, so both are drained while it runs rather
-  than after it exits. Unless `env` gives it an `:in`, the child finds standard
-  input closed, since runs go on in parallel and a child sharing the terminal
-  would interleave or hang the others. For the same reason the child is told not
-  to prompt, unless the environment already says how Git or ssh should. The
-  process is closed on the way out, which closes those pipes; left to the
-  garbage collector instead, a run over a few hundred repositories can hold open
-  more descriptors than the process is allowed.``
+  The program is found through PATH. `env` adds to herd's environment rather
+  than replacing it, and a variable that is false removes it. Its `:in` and
+  `:cwd` keys are not variables: `:in` is a stream or file the child reads as
+  standard input, and `:cwd` the directory it runs in, which raises an error
+  when it is not one. A program that cannot be started gives the result a
+  shell would, status 127 or 126 and the reason as `:err`. `flags` is not used,
+  and callers keep passing it.
+
+  The child runs in a session of its own (see src/spawn.c), so a program that
+  opens the terminal itself cannot ask a question behind the progress display:
+  it has no terminal to open. For the same reason a signal to its process
+  group reaches what it started, and a signal from the terminal does not
+  reach it. Unless `env` gives it an `:in`, the child reads /dev/null, since
+  runs go on in parallel and a child sharing the terminal would interleave or
+  hang the others. The child is told not to prompt too, unless the environment
+  already says how Git or ssh should.
+
+  Standard output and standard error are always pipes this reads. A child
+  writing more than a pipe buffer holds would block forever on one nobody
+  drains, so both are drained while it runs rather than after it exits. The
+  pipes are closed on the way out; left to the garbage collector instead, a
+  run over a few hundred repositories can hold open more descriptors than the
+  process is allowed.``
   [args &opt flags env]
-  (default flags :)
   (default env {})
-  (def spawn-env (merge {:in :pipe} no-prompts (os/environ) env
-                        {:out :pipe :err :pipe}))
+  (def input (env :in))
+  (def cwd (env :cwd))
+  (def spawn-env (merge no-prompts (os/environ) env))
+  (each key [:in :out :err :cwd] (put spawn-env key nil))
   (each key (filter (fn [key] (false? (spawn-env key))) (keys spawn-env))
     (put spawn-env key nil))
-  (with [process (os/spawn args (keyword flags :e) spawn-env)]
-    # The child has its end of whatever it reads. Ours is closed at once, which
-    # is what ends the input of a child that was given a pipe, and spawn leaves
-    # open a stream for one that was given a file.
-    (when-let [input (process :in)]
-      (:close input))
+  (def child (spawn/spawn args spawn-env input cwd))
+  (when (child :message)
+    (break {:status (child :status) :out @"" :err (buffer (child :message))}))
+  (put running (child :pid) true)
+  (defer (do (put running (child :pid) nil)
+           (:close (child :out))
+           (:close (child :err)))
     (def stdout @"")
     (def stderr @"")
-    (ev/gather
-      (:read (process :out) :all stdout)
-      (:read (process :err) :all stderr)
-      (:wait process))
-    {:status (process :return-code) :out stdout :err stderr}))
+    (def status
+      (try
+        (get (ev/gather
+               (:read (child :out) :all stdout)
+               (:read (child :err) :all stderr)
+               (spawn/wait (child :pid)))
+             2)
+        ([err fiber]
+          (spawn/kill (child :pid) 9)
+          (propagate err fiber))))
+    {:status status :out stdout :err stderr}))
 
 (def default-shell
   ``The argument vector a command string is run with, unless :shell in

@@ -62,10 +62,10 @@
   [repository command &opt shell at arguments]
   (if (vcs/detect (repository :path))
     (let [result (process/capture
-                   ["sh" "-c" `cd "$1" && shift && exec "$@"`
-                    "herd" (repository :path) ;(process/shell-argv command (or arguments []) shell)]
+                   (process/shell-argv command (or arguments []) shell)
                    :p
-                   (run/command-environment repository false at))]
+                   (merge (run/command-environment repository false at)
+                          {:cwd (repository :path)}))]
       (when (index-of (result :status) [126 127])
         (error (string "cannot run " (describe command) ": "
                        (string/trim (string (result :err))))))

@@ -289,10 +289,10 @@
         (do
           (when reserve (reserve))
           (def result (process/capture
-                        ["sh" "-c" `cd "$1" && shift && exec "$@"`
-                         "herd" (repository :path) ;selected]
+                        selected
                         :pe
-                        (command-environment repository color? at)))
+                        (merge (command-environment repository color? at)
+                               {:cwd (repository :path)})))
           (report-result repository result report show-output color?)
           (if (zero? (result :status)) :succeeded :failed))
         :no-command)

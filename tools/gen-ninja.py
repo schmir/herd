@@ -80,6 +80,7 @@ SPORK_STAMP = SPORK_DIR + ".commit"
 # compiled with JANET_ENTRY_NAME set to the name entry_name gives.
 MODULES = [
     ("access", "src/access.c"),
+    ("spawn", "src/spawn.c"),
     ("terminal", "src/terminal.c"),
     ("spork/crc", f"{SPORK_DIR}/src/crc.c"),
     ("spork/json", f"{SPORK_DIR}/src/json.c"),

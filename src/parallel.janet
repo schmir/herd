@@ -1,6 +1,7 @@
 # Running an operation on each repository in parallel, with progress.
 
 (import spork/rawterm)
+(import ./process)
 # By bare name, not `./terminal`: the module is found on the module path, in
 # lib/, not beside this file.
 (import terminal)
@@ -203,6 +204,9 @@
                   (when (or (progress :interrupted?) (not (progress :running?)))
                     (erase progress)
                     (file/flush stderr)
+                    # A child has a session of its own, so the terminal sent
+                    # it nothing.
+                    (process/interrupt-all)
                     (os/exit interrupt-exit-code))
                   (put progress :interrupted? true))))
 

@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Each command now runs in a session of its own. A command that opens the
+  terminal itself, such as `sudo` or an old `ssh`, now fails at once instead
+  of waiting for an answer behind the progress display. The first Ctrl-C
+  still lets the commands that are running finish. The second one sends them
+  SIGINT before herd exits. A program that is not found now exits 127 with
+  `NAME: No such file or directory`, in place of the message of `sh`.
 - List filters are now Janet functions, and herd no longer runs `jp`. Write
   a filter as `{:janet SOURCE}`. The function takes an entry and keeps it
   when it answers with a true value. A `(define-filter NAME ...)` form in

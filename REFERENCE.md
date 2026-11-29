@@ -459,7 +459,9 @@ definition.
 ## Command environment
 
 Commands and checkout filters run with the repository as their working
-directory and receive:
+directory. A program is found through the `PATH` of herd, and a relative
+entry of `PATH` names a directory below the repository. A program that is
+not found exits 127, and one that cannot be run exits 126. They receive:
 
 | Variable            | Meaning                                                 |
 | ------------------- | ------------------------------------------------------- |
@@ -497,10 +499,11 @@ stay in `HERD_REPO_JSON`. `HERD_FIELD_*` variables that herd inherits are
 removed, so a variable a command sees always describes its own repository.
 
 `NO_COLOR` disables terminal color. herd sets Git and ssh no-prompt
-defaults, but values already present in the environment take precedence. A
-program can still open the terminal itself, so these settings do not prevent
-every possible prompt. Child standard input is closed unless the operation
-supplies another input.
+defaults, but values already present in the environment take precedence.
+Each child runs in a session of its own, so it has no controlling terminal,
+and a program that opens `/dev/tty` to ask a question fails at once. Child
+standard input is `/dev/null` unless the operation supplies another input.
+The child leads its own process group.
 
 ## Exit behavior
 
@@ -514,4 +517,7 @@ repository is blocked or its clone fails. A repository that is not checked
 out is reported as `not checked out` and does not stop other repositories. A
 repository with no matching VCS-specific command is reported as `skipped`.
 The first Ctrl-C starts no further repositories, lets active operations
-finish, and then exits 130. A second Ctrl-C exits 130 immediately.
+finish, and then exits 130. A second Ctrl-C sends SIGINT to the process
+group of each active command, so it reaches the programs the command
+started, and exits 130 immediately. The terminal sends Ctrl-C to herd only,
+because each command runs in a session of its own.

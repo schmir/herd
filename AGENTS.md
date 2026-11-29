@@ -6,13 +6,13 @@ repository.
 ## What this is
 
 `herd` is a CLI that runs commands across many Git/jj repositories. It is
-written in Janet (`src/*.janet`) with two small C native modules
-(`src/access.c`, `src/terminal.c`), and ships as a standalone binary
-cross-compiled with `zig cc`. `README.md` is the user doc, `REFERENCE.md`
-the command reference, `README-dev.md` the build and release process,
-`GLOSSARY.md` the domain vocabulary (Repository, Anchor, Repository list,
-Checkout row, Placement, Catalog, Selection, ...). Use the glossary terms in
-code and docs, and respect its "Avoid" lists.
+written in Janet (`src/*.janet`) with three small C native modules
+(`src/access.c`, `src/spawn.c`, `src/terminal.c`), and ships as a standalone
+binary cross-compiled with `zig cc`. `README.md` is the user doc,
+`REFERENCE.md` the command reference, `README-dev.md` the build and release
+process, `GLOSSARY.md` the domain vocabulary (Repository, Anchor, Repository
+list, Checkout row, Placement, Catalog, Selection, ...). Use the glossary
+terms in code and docs, and respect its "Avoid" lists.
 
 ## Commands
 
@@ -69,8 +69,10 @@ fetches the Janet and spork versions pinned in `pins.env`.
 - Execution: `run.janet`, `clone.janet`, `survey.janet` and `sample.janet`
   do the per-repository work through `parallel.janet` (job pool with
   progress display and spinner). `process.janet` wraps subprocesses;
-  commands run with `sh -c`. `vcs.janet` abstracts jj vs git (jj first for
-  colocated repositories).
+  commands run with `sh -c`, each in a session of its own (`src/spawn.c`:
+  fork, `setsid` and `execve`, with the directory change and the `PATH`
+  search done for every platform alike). `vcs.janet` abstracts jj vs git (jj
+  first for colocated repositories).
 - Other: `tree.janet` (`herd tree`), `completions.janet`, `discover.janet`,
   `self-update.janet` (does not replace a uv-tool-installed herd).
 - Tests: `test/*.janet` are unit tests, one per source module.
