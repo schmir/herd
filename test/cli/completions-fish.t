@@ -32,3 +32,9 @@ gives them.
   run\tRun a command in each configured repository beneath a path. (esc)
   self-update\tReplace this herd with the latest release. (esc)
   tree\tPrint the repositories as a tree of the filesystem. (esc)
+
+The script is formatted as fish_indent formats it.
+
+  $ command -v fish_indent > /dev/null || exit 80
+  $ herd completions fish >herd.fish
+  $ fish_indent <herd.fish | diff herd.fish -

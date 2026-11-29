@@ -22,62 +22,67 @@
                                         ["clone" "list" "run" "completions" "tree"])]))))
 
 (defn- bash-script []
-  (string
+  (defn arm [pattern flags]
+    (string "    " pattern ")\n"
+            "        COMPREPLY=($(compgen -W \"" (string/join flags " ") "\" -- \"$cur\"))\n"
+            "        ;;\n"))
+  (def template
     ``# bash completion for herd. Source it, or save it where bash-completion
 # looks, as in: herd completions bash > ~/.local/share/bash-completion/completions/herd
 _herd() {
     local cur=${COMP_WORDS[COMP_CWORD]} cmd= cmd_index=0 i
-    case ${COMP_WORDS[COMP_CWORD-1]} in
-        -f|--filter|-x|--exclude)
-            COMPREPLY=($(compgen -W "$(herd completions filters 2>/dev/null | cut -f1)" -- "$cur"))
-            return ;;
-        -C|--at)
-            COMPREPLY=($(compgen -d -- "$cur"))
-            return ;;
-        -c|--config)
-            COMPREPLY=($(compgen -f -- "$cur"))
-            return ;;
-        # A number cannot be completed, and flag names would be misleading.
-        -j|--jobs|-n|--limit|--sample|--max-depth)
-            return ;;
-        --show-output)
-            COMPREPLY=($(compgen -W "`` (string/join run/show-output-conditions " ") ``" -- "$cur"))
-            return ;;
+    case ${COMP_WORDS[COMP_CWORD - 1]} in
+    -f | --filter | -x | --exclude)
+        COMPREPLY=($(compgen -W "$(herd completions filters 2>/dev/null | cut -f1)" -- "$cur"))
+        return
+        ;;
+    -C | --at)
+        COMPREPLY=($(compgen -d -- "$cur"))
+        return
+        ;;
+    -c | --config)
+        COMPREPLY=($(compgen -f -- "$cur"))
+        return
+        ;;
+    # A number cannot be completed, and flag names would be misleading.
+    -j | --jobs | -n | --limit | --sample | --max-depth)
+        return
+        ;;
+    --show-output)
+        COMPREPLY=($(compgen -W "@SHOW_OUTPUT@" -- "$cur"))
+        return
+        ;;
     esac
     # The command is the first word that is neither an option nor its value.
     for ((i = 1; i < COMP_CWORD; i++)); do
         case ${COMP_WORDS[i]} in
-            `` (string/join value-flags "|") ``) ((i++)) ;;
-            -*) ;;
-            *) cmd=${COMP_WORDS[i]}; cmd_index=$i; break ;;
+        @VALUE_FLAGS@) ((i++)) ;;
+        -*) ;;
+        *)
+            cmd=${COMP_WORDS[i]}
+            cmd_index=$i
+            break
+            ;;
         esac
     done
     if [[ -z $cmd ]]; then
-        COMPREPLY=($(compgen -W "$(herd completions commands 2>/dev/null | cut -f1) `` (string/join (map (fn [option] (string "--" (option :name))) options/top-level) " ") ``" -- "$cur"))
+        COMPREPLY=($(compgen -W "$(herd completions commands 2>/dev/null | cut -f1) @TOP_OPTIONS@" -- "$cur"))
         return
     fi
     case $cmd in
-``
-    (string/join
-      (seq [cmd :in ["clone" "list" "completions" "tree" "self-update"]]
-        (string "        " cmd ")\n"
-                "            COMPREPLY=($(compgen -W \""
-                (string/join (flags-of (options/for-command cmd)) " ")
-                "\" -- \"$cur\")) ;;\n"))
-      "")
-    "        *)\n            COMPREPLY=($(compgen -W \""
-    (string/join (flags-of (options/for-command "run")) " ")
-    ``" -- "$cur")) ;;
-    esac
+@COMMAND_ARMS@    esac
     if [[ $cmd == run ]]; then
         # The command to run is the first word after run that is neither an
         # option nor its value; complete it, and what follows it, as a command.
         local run_index=0
         for ((i = cmd_index + 1; i < COMP_CWORD; i++)); do
             case ${COMP_WORDS[i]} in
-                `` (string/join value-flags "|") ``) ((i++)) ;;
-                -*) ;;
-                *) run_index=$i; break ;;
+            @VALUE_FLAGS@) ((i++)) ;;
+            -*) ;;
+            *)
+                run_index=$i
+                break
+                ;;
             esac
         done
         if ((run_index > 0)); then
@@ -92,11 +97,26 @@ _herd() {
         fi
     fi
     if [[ $cmd == completions && $cur != -* && $COMP_CWORD -eq $((cmd_index + 1)) ]]; then
-        COMPREPLY=($(compgen -W "bash fish zsh" -- "$cur"))
+        COMPREPLY=($(compgen -W @SHELLS@ -- "$cur"))
     fi
 }
 complete -F _herd herd
-``))
+``)
+  (def arms
+    (string (string/join (seq [cmd :in ["clone" "list" "completions" "tree" "self-update"]]
+                           (arm cmd (flags-of (options/for-command cmd))))
+                         "")
+            (arm "*" (flags-of (options/for-command "run")))))
+  (def replacements
+    {"@SHOW_OUTPUT@" (string/join run/show-output-conditions " ")
+     "@VALUE_FLAGS@" (string/join value-flags " | ")
+     "@TOP_OPTIONS@" (string/join (map (fn [option] (string "--" (option :name))) options/top-level) " ")
+     "@SHELLS@" (string "\"" (string/join shells " ") "\"")
+     "@COMMAND_ARMS@" arms})
+  (var script template)
+  (eachp [placeholder value] replacements
+    (set script (string/replace-all placeholder value script)))
+  (string script "\n"))
 
 (defn- fish-quote [text]
   (string "'" (string/replace-all "'" "\\'" text) "'"))
@@ -183,7 +203,7 @@ complete -F _herd herd
     (string/join (fish-lines (fish-quote "__herd_command_is completions") (options/for-command "completions")) "")
     (string/join (fish-lines (fish-quote "__herd_command_is tree") (options/for-command "tree")) "")
     (string/join (fish-lines (fish-quote "__herd_command_is self-update") (options/for-command "self-update")) "")
-    (string/join (fish-lines (fish-quote "__herd_command_other") (options/for-command "run")) "")))
+    (string/join (fish-lines "__herd_command_other" (options/for-command "run")) "")))
 
 (defn- zsh-spec [option]
   (def {:short short :name long :value-name value} option)
@@ -207,8 +227,12 @@ complete -F _herd herd
   (def (clone list-opts run) [(options/for-command "clone")
                               (options/for-command "list")
                               (options/for-command "run")])
-  (defn specs [options]
-    (string/join (map (fn [option] (string "                " (zsh-spec option) " \\\n")) options) ""))
+  (defn arm [pattern head options &opt tail]
+    (string "    " pattern ")\n"
+            "        _arguments" head " \\\n"
+            (string/join (map (fn [option] (string "            " (zsh-spec option))) options) " \\\n")
+            (if tail (string " \\\n            " tail) "")
+            "\n        ;;\n"))
   (string
     "#compdef herd\n"
     "# zsh completion for herd: source <(herd completions zsh) after compinit, or\n# herd completions zsh > ~/.zfunc/_herd with ~/.zfunc in $fpath\n"
@@ -227,16 +251,21 @@ complete -F _herd herd
     # _arguments cannot be told that, so find it here and complete the rest as
     # though the command were the program.
     "    local i=2 command\n"
-    "    for ((; i < CURRENT; i++)); do\n"
+    "    for (( ; i < CURRENT; i++)); do\n"
     "        case $words[i] in\n"
-    "            " (string/join value-flags "|") ") ((i++)) ;;\n"
-    "            -*) ;;\n"
-    "            *) command=$words[i]; break ;;\n"
+    "        " (string/join value-flags " | ") ") ((i++)) ;;\n"
+    "        -*) ;;\n"
+    "        *)\n"
+    "            command=$words[i]\n"
+    "            break\n"
+    "            ;;\n"
     "        esac\n"
     "    done\n"
     "    if [[ -z $command ]]; then\n"
     # After an option that takes a value, the word is that value, not a command.
-    "        if [[ $words[CURRENT] == -* || $words[CURRENT-1] == (" (string/join value-flags "|") ") ]]; then\n"
+    # The braces let zsh accept the spaces that shfmt adds in the subscript.
+    "        local previous=${words[CURRENT - 1]}\n"
+    "        if [[ $words[CURRENT] == -* || $previous == (" (string/join value-flags "|") ") ]]; then\n"
     "            _arguments \\\n"
     "                " (string/join (map zsh-spec options/top-level) " \\\n                ") "\n"
     "        else\n"
@@ -245,17 +274,17 @@ complete -F _herd herd
     "        return\n"
     "    fi\n"
     "    words=(\"${(@)words[i,-1]}\")\n"
-    "    (( CURRENT -= i - 1 ))\n"
+    "    ((CURRENT -= i - 1))\n"
     "    case $command in\n"
-    "        completions) _arguments '1:shell:(" (string/join shells " ") ")' ;;\n"
-    "        clone)\n            _arguments \\\n" (specs clone) "                ;;\n"
-    "        list)\n            _arguments \\\n" (specs list-opts) "                ;;\n"
-    "        tree)\n            _arguments \\\n" (specs (options/for-command "tree")) "                ;;\n"
-    "        self-update)\n            _arguments \\\n" (specs (options/for-command "self-update")) "                ;;\n"
+    "    completions) _arguments '1:shell:(" (string/join shells " ") ")' ;;\n"
+    (arm "clone" "" clone)
+    (arm "list" "" list-opts)
+    (arm "tree" "" (options/for-command "tree"))
+    (arm "self-update" "" (options/for-command "self-update"))
     # Only run takes a command. -A stops option completion at the command, so
     # its own options are left to _normal.
-    "        run)\n            _arguments -A '-*' \\\n" (specs run) "                '*::command:_normal' ;;\n"
-    "        *)\n            _arguments \\\n" (specs run) "                ;;\n"
+    (arm "run" " -A '-*'" run "'*::command:_normal'")
+    (arm "*" "" run)
     "    esac\n"
     "}\n\n"
     "if [[ $funcstack[1] == _herd ]]; then\n"
