@@ -18,7 +18,8 @@ repositories by path and clone URL, or an array of them written inline as
 the `:list` of a checkout row. The catalog is built from all of them.
 _Avoid_: Config file, list file
 
-**Settings file**: `config.jdn`, which holds the filters,
+**Settings file**: `config.jdn`, with `config.janet` beside it for Janet
+filters and a function that changes the settings. It holds the filters,
 `:checkout-defaults`, checkout rows, job count and custom commands. _Avoid_:
 Command config
 
@@ -78,11 +79,16 @@ inventory
 by location, then by state and checkout filters. _Avoid_: Matching,
 targeting
 
-**Filter registry**: The named filters `config.jdn` defines, each a list
-filter or a checkout filter. _Avoid_: Filter table, filter map
+**Filter registry**: The named filters the settings file defines, each a
+list filter or a checkout filter. _Avoid_: Filter table, filter map
 
-**List filter**: A named Janet function that narrows a repository list
-before it is read into the catalog. _Avoid_: Name filter, Janet filter
+**List filter**: A named Janet function of a list entry, and then of the
+arguments of the call, that narrows a repository list before it is read into
+the catalog. It comes from `:janet` in `config.jdn` or from `define-filter`
+in `config.janet`. _Avoid_: Name filter, Janet filter
 
-**Checkout filter**: A named shell command, or a command given with `-f`,
-that keeps the repositories it succeeds in. _Avoid_: Shell filter, sh filter
+**Checkout filter**: A filter that decides from a checkout, so it runs in
+each checkout that is there and keeps the repository when it succeeds. It is
+a shell command (`:sh`, or `:sh-git` and `:sh-jj`), named or given with
+`-f`, that exits 0. A repository with no working copy never passes one.
+_Avoid_: Shell filter, sh filter, Janet filter

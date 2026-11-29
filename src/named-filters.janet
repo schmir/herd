@@ -1,15 +1,9 @@
 # The named filters, and narrowing a repository list with them.
 
-(import spork/path)
-
 (defn- filter-where
   "Name a filter in an error message."
   [name]
   (string "filter " (describe name)))
-
-(def filters-file-name
-  "The file beside the settings file whose filter functions herd finds."
-  "filter.janet")
 
 (def- function-prefix
   ``Name prefix of the function that define-filter defines. The file runs in an
@@ -17,14 +11,19 @@
   function of the same name.``
   "filter/")
 
-(def- filter-kinds
-  "What a filter can be in the settings file: a shell command, or a Janet function."
-  [:sh :janet])
+(def- vcs-command-keys
+  "Keys that hold the shell command of a filter for one VCS."
+  [:sh-git :sh-jj])
+
+(def- filter-keys
+  "Keys a `:filters` entry may hold."
+  [:sh ;vcs-command-keys :janet :doc])
 
 (defn- validate-filter-entry
   ``Validate one `:filters` entry. It is a dictionary that says what it is:
-  `{:sh command}` or `{:janet form}`, exactly one of them. The command is a
-  non-empty string. The form is Janet code that the settings file holds as
+  `{:sh command}`, `{:janet form}`, or a shell command for each VCS,
+  `{:sh-git command :sh-jj command}` with either key or both, exactly one
+  of them. A command is a non-empty string. The form is Janet code that the settings file holds as
   data, such as `(fn [entry] ...)`, and not text. It can also hold `:doc`, the
   text that completions show for the filter. The text is one line, because
   completions give each filter one line.``
@@ -34,26 +33,30 @@
     (dictionary? entry)
     (do
       (eachk key entry
-        (unless (index-of key [;filter-kinds :doc])
+        (unless (index-of key filter-keys)
           (error (string where " has an unknown key " (describe key)))))
-      (def kinds (seq [kind :in filter-kinds :when (has-key? entry kind)] kind))
-      (unless (= 1 (length kinds))
-        (error (string where " needs exactly one of :sh and :janet")))
-      (def kind (first kinds))
-      (def value (entry kind))
-      (case kind
-        :sh (unless (and (string? value) (not (empty? value)))
-              (error (string where " needs a non-empty string in :sh")))
-        :janet (unless (or (symbol? value) (and (tuple? value) (not (empty? value))))
-                 (error (string where " needs a Janet form in :janet, such as"
-                                " (fn [entry] ...), and not a string"))))
+      (def by-vcs? (truthy? (some (fn [key] (has-key? entry key)) vcs-command-keys)))
+      (unless (= 1 (+ (if (has-key? entry :sh) 1 0)
+                      (if by-vcs? 1 0)
+                      (if (has-key? entry :janet) 1 0)))
+        (error (string where " needs exactly one of :sh, :janet, and :sh-git or :sh-jj")))
+      (each key [:sh ;vcs-command-keys]
+        (when (has-key? entry key)
+          (def value (entry key))
+          (unless (and (string? value) (not (empty? value)))
+            (error (string where " needs a non-empty string in " (describe key))))))
+      (when (has-key? entry :janet)
+        (def value (entry :janet))
+        (unless (or (symbol? value) (and (tuple? value) (not (empty? value))))
+          (error (string where " needs a Janet form in :janet, such as"
+                         " (fn [entry] ...), and not a string"))))
       (when (has-key? entry :doc)
         (def doc-text (entry :doc))
         (unless (and (string? doc-text) (not (empty? doc-text))
                      (not (string/find "\n" doc-text)))
           (error (string where " needs a non-empty string of one line in :doc")))))
 
-    (error (string where " needs a dictionary with :sh or :janet"))))
+    (error (string where " needs a dictionary with :sh, :sh-git, :sh-jj or :janet"))))
 
 (defn- check-name
   "Raise unless `name` can name a filter."
@@ -85,22 +88,6 @@
   [entry kind]
   (get entry kind))
 
-(defn- janet-filter-forms
-  ``The Janet forms the list filter `name` stands for, or nil. The form of a
-  filter in the settings file is already data. The forms of a discovered
-  filter are read from the filters file when the filter is applied, so only a
-  command that applies the filter needs the file.``
-  [registry name]
-  (def entry (get registry name))
-  (if-let [form (text-of-kind entry :janet)]
-    [form]
-    (when-let [file (text-of-kind entry :file)]
-      (def source
-        (try (slurp file)
-          ([err] (error (string (filter-where name) " cannot read " file ": " err)))))
-      (try (parse-all source)
-        ([err] (error (string (filter-where name) " is not valid Janet: " err)))))))
-
 (defn- doc-line
   "The first line of the docstring `text`, or nil when there is none."
   [text]
@@ -108,59 +95,74 @@
     (def line (string/trim (first (string/split "\n" text))))
     (unless (empty? line) line)))
 
-(defn discover
-  ``The filters that the filters file in `directory` defines, as registry
-  entries, `{:file :function :doc}`, or an empty dictionary without the file. A filter is a top-level
-  `define-filter` form. The file is read as text and not run, so finding
-  filters costs nothing and runs no code; the file runs when a command
-  applies one of its filters. The first line of the docstring is the `:doc`
-  of the filter.``
-  [directory]
-  (def file (path/join directory filters-file-name))
-  (def found @{})
-  (when (os/stat file :mode)
-    (def forms
-      (try (parse-all (slurp file))
-        ([err] (error (string file ": " err)))))
-    (each form forms
-      (when (and (tuple? form) (> (length form) 1)
-                 (= 'define-filter (first form))
-                 (symbol? (form 1)))
-        (def filter-name (string (form 1)))
-        (try (check-name filter-name)
-          ([err] (error (string file ": " err))))
-        (def doc-text (when (and (> (length form) 3) (string? (form 2)))
-                        (doc-line (form 2))))
-        (put found filter-name
-             (merge {:file file :function (string function-prefix filter-name)}
-                    (if doc-text {:doc doc-text} {}))))))
-  (table/to-struct found))
-
 (defn- expand-define-filter
-  ``Define the filter `name` in a Janet filter file: a function of `params`,
+  ``Define the list filter `name` in a Janet settings file: a function of `params`,
   with an optional docstring before them, that keeps an entry when it
   answers with a value other than nil or false.``
   [name & rest]
   ~(defn ,(symbol function-prefix name) ,;rest))
 
 (defn- filter-environment
-  "A new environment for Janet filters. It has define-filter and the core library only."
-  []
+  ``A new environment for Janet filters. It has define-filter and the core
+  library only. With `found`, a table, define-filter records its filter there
+  as `{:function :doc}` when it compiles.``
+  [&opt found]
   (def environment (make-env))
-  (put environment 'define-filter @{:macro true :value expand-define-filter})
+  (defn define [expand name & rest]
+    (when found
+      (unless (symbol? name) (error "define-filter needs a name"))
+      (def filter-name (string name))
+      (check-name filter-name)
+      (when (has-key? found filter-name)
+        (error (string (filter-where filter-name) " is defined twice")))
+      (def doc-text (when (and (> (length rest) 2) (string? (first rest)))
+                      (doc-line (first rest))))
+      (put found filter-name
+           (merge {:function (string function-prefix filter-name)}
+                  (if doc-text {:doc doc-text} {}))))
+    (expand name ;rest))
+  (put environment 'define-filter
+       @{:macro true :value (fn [name & rest] (define expand-define-filter name ;rest))})
   environment)
+
+(defn load-code-file
+  ``Run the Janet file `file` in a filter environment. Return
+  `{:configure :filters}`: the function configure, which the file can
+  define, or nil; and the list filters of the define-filter forms of the file,
+  as registry entries `{:file :function :value :doc}`, with `:value` the
+  function. The first line of a docstring is the `:doc` of the filter.``
+  [file]
+  (def found @{})
+  (def environment (filter-environment found))
+  (each form (parse-all (slurp file)) (eval form environment))
+  (def configure (get (get environment 'configure) :value))
+  (unless (or (nil? configure) (function? configure))
+    (error "configure must be a function"))
+  {:configure configure
+   :filters (table/to-struct
+              (tabseq [[name entry] :pairs found]
+                name (merge entry
+                            {:file file
+                             :value (get (get environment (symbol (entry :function))) :value)})))})
 
 (defn list-filter?
   "Whether `name` is a list filter in `registry`: one that narrows a list."
   [registry name]
   (def entry (get registry name))
   (not (nil? (or (text-of-kind entry :janet)
-                 (text-of-kind entry :file)))))
+                 (text-of-kind entry :value)))))
 
 (defn checkout-filter-command
-  "The shell command the checkout filter `name` stands for, or nil."
+  ``The shell command the checkout filter `name` stands for, or nil. A filter
+  with a command for each VCS gives a dictionary of them, by the keys
+  :sh-git and :sh-jj.``
   [registry name]
-  (text-of-kind (get registry name) :sh))
+  (def entry (get registry name))
+  (or (text-of-kind entry :sh)
+      (when (some (fn [key] (text-of-kind entry key)) vcs-command-keys)
+        (struct ;(mapcat (fn [key]
+                           (if-let [command (text-of-kind entry key)] [key command] []))
+                         vcs-command-keys)))))
 
 (defn filter-names
   "Every filter name in `registry`, sorted."
@@ -181,6 +183,8 @@
     (tabseq [[name entry] :pairs registry]
       name (or (doc-of registry name)
                (text-of-kind entry :sh)
+               (text-of-kind entry :sh-jj)
+               (text-of-kind entry :sh-git)
                (when-let [form (text-of-kind entry :janet)]
                  # One line, since completions give each filter one line.
                  (string/replace-all "\n" " " (string/format "%q" form)))
@@ -202,6 +206,23 @@
             (string "  " name)))]
       "\n")))
 
+(defn split-call
+  ``Split `name`, as given with -f or -x, into a filter name and its
+  arguments. After a single colon the arguments are separated by spaces, so
+  NAME:A B gives A and B. After a longer run of colons that run separates
+  them, so NAME:::A:::B gives A and B, and an argument can hold a space or a
+  single colon. An empty argument is dropped. Return [filter-name arguments],
+  or nil when `name` has no colon.``
+  [name]
+  (when-let [colon (string/find ":" name)]
+    (var after colon)
+    (while (= (get name after) (chr ":")) (++ after))
+    (def run (string/slice name colon after))
+    (def separator (if (= run ":") " " run))
+    [(string/slice name 0 colon)
+     (filter (fn [word] (not (empty? word)))
+             (string/split separator (string/slice name after)))]))
+
 (defn step
   ``Make a filter step, `{:name :exclude?}`. `name` is the filter name or the
   command as written. With `exclude?`, the step leaves out what it matches.``
@@ -210,11 +231,15 @@
 
 (defn row-step
   ``The filter step that `name`, from a row's `:use-filters`, stands for. A
-  leading "!" makes it an exclusion.``
+  leading "!" makes it an exclusion. Written NAME:ARG, it gets the filter
+  `NAME` in `:filter` and the ARGs in `:arguments`, as -f does.``
   [name]
-  (if (string/has-prefix? "!" name)
-    (step (string/slice name 1) true)
-    (step name)))
+  (def exclude? (string/has-prefix? "!" name))
+  (def written (if exclude? (string/slice name 1) name))
+  (def made (step written exclude?))
+  (if-let [[base arguments] (split-call written)]
+    (struct ;(kvs made) :filter base :arguments arguments)
+    made))
 
 (defn step-label
   "The filter step `step` as `:use-filters` writes it, with \"!\" for an exclusion."
@@ -223,12 +248,14 @@
 
 (defn require-list-filters
   ``Raise unless every one of `names`, a row's `:use-filters`, names a list
-  filter in `registry`, with or without a leading "!". A checkout filter
-  cannot narrow a list, since it runs in a checkout, so only the command line
-  can use one. `where` says whose names they are. Return `names`.``
+  filter in `registry`, with or without a leading "!" and with or without
+  arguments after a colon. A checkout filter cannot narrow a list, since it
+  runs in a checkout, so only the command line can use one. `where` says whose
+  names they are. Return `names`.``
   [registry names where]
   (each written names
-    (def name ((row-step written) :name))
+    (def made (row-step written))
+    (def name (or (made :filter) (made :name)))
     (cond
       (list-filter? registry name) nil
       (checkout-filter-command registry name)
@@ -238,36 +265,55 @@
   names)
 
 (defn- janet-predicate
-  ``Compile `forms`, Janet forms, for the filter `name`. The filter is the
-  function that `function` names, or else the value of the last form. The
-  other forms can define what that function uses. The environment is new, so
-  a filter cannot reach the bindings of herd.``
-  [name forms &opt function]
-  (def environment (filter-environment))
-  (var predicate nil)
-  (try (each form forms (set predicate (eval form environment)))
-    ([err] (error (string (filter-where name) " failed to compile: " err))))
-  (when function
-    (set predicate (get (get environment (symbol function)) :value)))
+  ``The function of the filter `filter-name` in `registry`, for the filter
+  `name` as written. A filter that the settings file defines has it already,
+  from when herd ran the file, so the file is not run again. The form of a
+  `:janet` entry is compiled here, in a new environment, so the filter cannot
+  reach the bindings of herd.``
+  [registry filter-name name]
+  (def entry (get registry filter-name))
+  (def predicate
+    (if-let [value (text-of-kind entry :value)]
+      value
+      (do
+        (def environment (filter-environment))
+        (try (eval (text-of-kind entry :janet) environment)
+          ([err] (error (string (filter-where name) " failed to compile: " err)))))))
   (unless (function? predicate)
     (error (string (filter-where name) " did not evaluate to a function")))
   predicate)
 
+(defn- check-arity
+  ``Raise unless `predicate` takes an entry and the `arguments` of the call.
+  A filter that takes arguments is a function of the entry and then of those
+  arguments.``
+  [predicate name arguments]
+  (def {:min-arity low :max-arity high} (disasm predicate))
+  (def count (+ 1 (length arguments)))
+  (unless (<= low count high)
+    (error (string (filter-where name) " is called with "
+                   (length arguments) " argument"
+                   (if (= 1 (length arguments)) "" "s")
+                   ", but its function takes an entry and "
+                   (if (= low high)
+                     (string (- low 1) " more")
+                     (string "at least " (- low 1)))))))
+
 (defn apply-janet-filter
   ``Return the repository list `entries`, decoded JSON, without the entries
-  that the Janet function in `forms` rejects. The function is called with
-  one entry and keeps it when it answers with anything but nil or false.
-  With `exclude?`, it keeps the entries that the function rejects. `function`
-  names the function in `forms` that is the filter; without it the filter
-  is the value of the last form.``
-  [entries name forms &opt exclude? function]
-  (def predicate (janet-predicate name forms function))
+  that the function `predicate` rejects. The function is called with
+  one entry, and then `arguments`, and keeps it when it answers with
+  anything but nil or false. With `exclude?`, it keeps the entries that the
+  function rejects. `name` is the filter as written, for error messages.``
+  [entries name predicate &opt exclude? arguments]
+  (default arguments [])
+  (check-arity predicate name arguments)
   (unless (indexed? entries)
     (error (string (filter-where name) " needs an array of repositories")))
   (filter
     (fn [entry]
       (def kept
-        (try (predicate entry)
+        (try (predicate entry ;arguments)
           ([err] (error (string (filter-where name) " failed: " err)))))
       (if exclude? (not kept) (truthy? kept)))
     entries))
@@ -280,11 +326,11 @@
   [entries steps registry]
   (var narrowed entries)
   (each step steps
-    (def name (step :name))
-    (def forms (janet-filter-forms registry name))
+    (def name (or (step :filter) (step :name)))
     (set narrowed
-         (apply-janet-filter narrowed name forms (step :exclude?)
-                             (text-of-kind (get registry name) :function))))
+         (apply-janet-filter narrowed (step :name)
+                             (janet-predicate registry name (step :name))
+                             (step :exclude?) (step :arguments))))
   narrowed)
 
 (defn narrow

@@ -96,6 +96,28 @@ it.
   ok\t$ROOT/home/src/api\t$ROOT/origins/api (esc)
   missing\t$ROOT/home/src/web\t$ROOT/origins/web (esc)
 
+A row filter can take arguments, written after a colon as with -f, and "!"
+in front of it excludes.
+
+  $ cat >"$CONFIG/config.jdn" <<'EOF'
+  > {:filters {"group" {:janet (fn [e name] (= (e "group") name))}}
+  >  :checkouts [{:list "repos.json" :use-filters ["group:platform"]}]}
+  > EOF
+  $ herd list
+  ok\t$ROOT/home/src/api\t$ROOT/origins/api (esc)
+  $ cat >"$CONFIG/config.jdn" <<'EOF'
+  > {:filters {"group" {:janet (fn [e name] (= (e "group") name))}}
+  >  :checkouts [{:list "repos.json" :use-filters ["!group:platform"]}]}
+  > EOF
+  $ herd list
+  missing\t$ROOT/home/src/web\t$ROOT/origins/web (esc)
+  $ cat >"$CONFIG/config.jdn" <<'EOF'
+  > {:filters {"group" {:janet (fn [e name] (= (e "group") name))}}
+  >  :checkouts [{:list "repos.json" :use-filters ["group"]}]}
+  > EOF
+  $ herd list 2>&1 | grep -c 'called with 0 arguments'
+  1
+
 A filter that fails is named, with what went wrong. One that is not valid
 Janet, or not a function, is refused in the same way.
 

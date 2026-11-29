@@ -58,14 +58,20 @@ fetches the Janet and spork versions pinned in `pins.env`.
   `deps/spork` and the compiled `access` and `terminal` natives. They are
   imported by bare name (`(import terminal)`), not `./terminal`. They are
   missing until a recipe has built the `natives` target.
-- Configuration: `config.janet` reads `config.jdn` (the settings file:
-  filters, `:checkout-defaults`, `:checkouts` rows, job count, custom
-  `:commands`) plus the JSON repository lists. It builds the catalog.
+- Configuration: `src/config.janet` reads the user's `config.jdn` (the
+  settings file: filters, `:checkout-defaults`, `:checkouts` rows, job
+  count, custom `:commands`), the user's `config.janet` beside it
+  (`define-filter` forms and an optional `configure` function that gets the
+  data of `config.jdn` and returns the settings), and the JSON repository
+  lists. It builds the catalog.
 - Selection pipeline: `location.janet` narrows by filesystem location, then
-  `stages.janet` narrows by state (dirty/clean) and checkout filters (shell
-  commands), using `named-filters.janet` and `selection.janet`. List filters
-  are Janet functions, from `:janet` entries or from `define-filter` forms
-  in `filter.janet`.
+  `stages.janet` narrows by state (dirty/clean) and checkout filters, using
+  `named-filters.janet` and `selection.janet`. A list filter is a Janet
+  function of a list entry, from a `:janet` entry or a `define-filter` form
+  in the user's `config.janet`. A checkout filter is a shell command (`:sh`,
+  or `:sh-git` and `:sh-jj`). Both take the arguments of `-f NAME:ARG`. herd
+  evaluates the user's `config.janet` in a fresh environment to find the
+  filters, so its top-level code runs on every command.
 - Execution: `run.janet`, `clone.janet`, `survey.janet` and `sample.janet`
   do the per-repository work through `parallel.janet` (job pool with
   progress display and spinner). `process.janet` wraps subprocesses;

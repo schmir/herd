@@ -84,3 +84,19 @@ clone has no checkout to run an excluded command in either.
   $ herd clone -x has-marker
   usage error: clone can only use the list filters in :filters, and "has-marker" is not one
   [1]
+
+A shell filter can hold a command for each VCS, as a custom command does with
+:command-git and :command-jj. A repository whose VCS has no command does not
+pass. The command can read HERD_REPO_URL and HERD_REPO_VCS.
+
+  $ cat >"$CONFIG/config.jdn" <<'EOF'
+  > {:filters {"per-vcs" {:sh-git "test -f marker" :sh-jj "false"}
+  >            "jj-only" {:sh-jj "true"}
+  >            "url" {:sh-git "test \"$HERD_REPO_URL\" = \"$1\""}}}
+  > EOF
+  $ herd list -f per-vcs
+  ok\t$ROOT/home/src/api\t$ROOT/origins/api (esc)
+  $ herd list -f jj-only
+  No repository is left of the 2 selected by -f
+  $ herd list -f "url:$ROOT/origins/web"
+  ok\t$ROOT/home/src/web\t$ROOT/origins/web (esc)

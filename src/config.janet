@@ -19,8 +19,21 @@
       (path/join home ".config" "herd"))))
 
 (def settings-file-name
-  "File in the configuration directory holding the settings and commands."
+  "File in the configuration directory holding the settings as data (JDN)."
   "config.jdn")
+
+(def code-file-suffix
+  "Ending of the Janet file that goes with a settings file of a given stem."
+  ".janet")
+
+(defn- code-file-of
+  ``The Janet file that goes with the settings file `file`: the same name with
+  .janet in place of .jdn, so config.jdn goes with config.janet.``
+  [file]
+  (string (if (string/has-suffix? ".jdn" file)
+            (string/slice file 0 (- (length file) 4))
+            file)
+          code-file-suffix))
 
 (def repository-list-suffix ".json")
 
@@ -183,9 +196,9 @@
   ``Validate repository settings. The checkout rows keep the order they were
   written in. The shell the checkout filters, custom commands and pager run
   in is kept with them, since everything that runs one is handed these.``
-  [settings-file &opt directory]
+  [settings-file &opt found]
   (unless (dictionary? settings-file)
-    (error "expected a JDN dictionary"))
+    (error "expected a dictionary of settings"))
   (def rows (get settings-file :checkouts []))
   (unless (indexed? rows)
     (error ":checkouts must be an array of rows"))
@@ -193,11 +206,11 @@
     (seq [[index row] :pairs rows]
       (validate-checkout-row row (string ":checkouts row " index))))
   (def written (named-filters/validate-registry (get settings-file :filters {})))
-  (def found (if directory (named-filters/discover directory) {}))
+  (default found {})
   (eachk name found
     (when (has-key? written name)
-      (error (string "filter " (describe name) " is in :filters and in "
-                     named-filters/filters-file-name))))
+      (error (string "filter " (describe name)
+                     " is in :filters and defined with define-filter"))))
   (def filters (struct ;(kvs written) ;(kvs found)))
   (def defaults (validate-checkout-defaults (get settings-file :checkout-defaults {})))
   (named-filters/require-list-filters filters (get defaults :use-filters []) ":checkout-defaults")
@@ -683,7 +696,7 @@
   "Return the configured job count, or the default when it is not set."
   [settings-file]
   (unless (dictionary? settings-file)
-    (error "expected a JDN dictionary"))
+    (error "expected a dictionary of settings"))
   (def jobs (get settings-file :jobs parallel/default-jobs))
   (unless (parallel/jobs? jobs)
     (error (string ":jobs must be a positive integer no greater than "
@@ -781,12 +794,12 @@
   by name with its `:command`, `:description`, `:show-output` and `:pager`. `reserved`
   names the commands a custom command may not replace. The commands herd
   defines itself are there unless the settings define one of the same name.``
-  [settings-file reserved &opt directory]
+  [settings-file reserved &opt found]
   (def jobs (configured-jobs settings-file))
   (def pager (configured-pager settings-file))
   (eachk key settings-file
     (reject-unknown-setting "the top level" key settings-keys))
-  (def settings (configured-repository-settings settings-file directory))
+  (def settings (configured-repository-settings settings-file found))
   (def definitions (get settings-file :commands {}))
   (unless (dictionary? definitions)
     (error ":commands must be a dictionary"))
@@ -797,8 +810,9 @@
 
 (defn- named-location
   ``The `{:directory :settings-file}` of the configuration `named`, a
-  directory read as the configuration directory or a settings file read in
-  place of config.jdn with the lists beside it. A name that is neither is an
+  directory read as the configuration directory, or a settings file read in
+  place of config.jdn with the lists beside it. A name that ends in .janet
+  names the settings file that goes with it. A name that is neither is an
   error naming `source`, where it came from: unlike the default directory, a
   configuration asked for by name is not merely absent.``
   [named source]
@@ -806,7 +820,13 @@
   (case (os/stat target :mode)
     :directory {:directory target
                 :settings-file (path/join target settings-file-name)}
-    :file {:directory (parent-path target) :settings-file target}
+    # A Janet file names the settings file that goes with it.
+    :file {:directory (parent-path target)
+           :settings-file (if (string/has-suffix? code-file-suffix target)
+                            (string (string/slice target 0 (- (length target)
+                                                              (length code-file-suffix)))
+                                    ".jdn")
+                            target)}
     nil (error (string source " names " target ", which does not exist"))
     (error (string source " names " target
                    ", which is neither a file nor a directory"))))
@@ -865,19 +885,39 @@
 
 (defn load-settings
   ``Read and validate the settings `file`, as `prepare-settings` does with
-  `reserved`. Without the file, or without a file to look for, the settings
-  are the defaults. Errors from the file name it, and the repository
-  settings keep its name as `:file-name` for the messages that cite it.``
+  `reserved`. `file` is the data file, JDN. The Janet file that goes with it,
+  `code-file-of` its name, defines filters with define-filter. If that file
+  defines the function configure, herd calls it with the data of `file`, or an
+  empty dictionary without the file, and the settings are what it returns;
+  otherwise the settings are the data. Without either file, the settings are
+  the defaults. Errors name the file that holds the settings, and the
+  repository settings keep its name as `:file-name` for the messages that
+  cite it.``
   [file reserved]
-  (def stat (when file (os/stat file)))
+  (def data-file (when (and file (os/stat file)) file))
+  (when (and data-file (not= :file (os/stat data-file :mode)))
+    (error (string data-file " is not a file")))
+  (def code-file (when file
+                   (def candidate (code-file-of file))
+                   (when (os/stat candidate) candidate)))
+  (when (and code-file (not= :file (os/stat code-file :mode)))
+    (error (string code-file " is not a file")))
+  (def data
+    (if data-file
+      (try (parse-settings-file (slurp data-file))
+        ([err] (error (string data-file ": " err))))
+      {}))
+  (def {:configure configure :filters found}
+    (if code-file
+      (try (named-filters/load-code-file (path/abspath code-file))
+        ([err] (error (string code-file ": " err))))
+      {:filters {}}))
+  (def holder (if configure code-file (or data-file code-file)))
   (cond
-    (nil? stat) (prepare-settings {} reserved)
-    (not= :file (stat :mode))
-    (error (string file " is not a file"))
+    (nil? holder) (prepare-settings {} reserved)
     (let [loaded (try
-                   (prepare-settings (parse-settings-file (slurp file)) reserved
-                                     (parent-path (path/abspath file)))
-                   ([err] (error (string file ": " err))))]
+                   (prepare-settings (if configure (configure data) data) reserved found)
+                   ([err] (error (string holder ": " err))))]
       (merge loaded
              {:settings (merge (loaded :settings)
-                               {:file-name (path/basename file)})}))))
+                               {:file-name (path/basename holder)})}))))

@@ -98,7 +98,7 @@ So are the settings in config.jdn. They are data, never run as code.
 
   $ settings() { echo "$1" >"$CONFIG/config.jdn"; herd list > /dev/null || herd list; }
   $ settings '(error "this code must not run")'
-  Configuration error: $ROOT/home/.config/herd/config.jdn: expected a JDN dictionary
+  Configuration error: $ROOT/home/.config/herd/config.jdn: expected a dictionary of settings
   [1]
   $ settings '{:jobs 3} {:commands {}}'
   Configuration error: $ROOT/home/.config/herd/config.jdn: expected one dictionary of settings, but the file holds 2 top-level values
@@ -243,10 +243,10 @@ Filters, and the rows and defaults that name them.
   Configuration error: $ROOT/home/.config/herd/config.jdn: :filters must be a dictionary of names to filters
   [1]
   $ settings '{:filters {"active" 1}}'
-  Configuration error: $ROOT/home/.config/herd/config.jdn: filter "active" needs a dictionary with :sh or :janet
+  Configuration error: $ROOT/home/.config/herd/config.jdn: filter "active" needs a dictionary with :sh, :sh-git, :sh-jj or :janet
   [1]
   $ settings '{:filters {"active" "[?a]"}}'
-  Configuration error: $ROOT/home/.config/herd/config.jdn: filter "active" needs a dictionary with :sh or :janet
+  Configuration error: $ROOT/home/.config/herd/config.jdn: filter "active" needs a dictionary with :sh, :sh-git, :sh-jj or :janet
   [1]
   $ settings '{:checkouts [{:list "repos.json" :use-filters "active"}]}'
   Configuration error: $ROOT/home/.config/herd/config.jdn: :checkouts row 0 needs an array of filter names in :use-filters
@@ -269,10 +269,10 @@ exactly one of them.
 
   $ settings '{:filters {"a" {:janet (fn [e] true)} "b" {:sh "true"}}}'
   $ settings '{:filters {"a" {}}}'
-  Configuration error: $ROOT/home/.config/herd/config.jdn: filter "a" needs exactly one of :sh and :janet
+  Configuration error: $ROOT/home/.config/herd/config.jdn: filter "a" needs exactly one of :sh, :janet, and :sh-git or :sh-jj
   [1]
   $ settings '{:filters {"a" {:janet (fn [e] true) :sh "true"}}}'
-  Configuration error: $ROOT/home/.config/herd/config.jdn: filter "a" needs exactly one of :sh and :janet
+  Configuration error: $ROOT/home/.config/herd/config.jdn: filter "a" needs exactly one of :sh, :janet, and :sh-git or :sh-jj
   [1]
   $ settings '{:filters {"a" {:sh ""}}}'
   Configuration error: $ROOT/home/.config/herd/config.jdn: filter "a" needs a non-empty string in :sh

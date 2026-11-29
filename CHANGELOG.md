@@ -10,14 +10,27 @@
   end herd at once, and herd passes them on to the commands. A program that
   is not found now exits 127 with `NAME: No such file or directory`, in
   place of the message of `sh`.
+- herd reads `config.janet` beside `config.jdn`, if it is there. The
+  `define-filter` forms of `config.janet` define filters. A function
+  `(defn configure [settings] ...)` in it gets the data of `config.jdn`, or
+  an empty dictionary without that file, and what it returns is the
+  settings. Either file can be left out.
 - List filters are now Janet functions, and herd no longer runs `jp`. Write
   a filter as `{:janet FORM}`, with a Janet form such as `(fn [entry] ...)`
   written as data in `config.jdn`, and not as a string. The function takes
   an entry and keeps it when it answers with a true value. A
-  `(define-filter NAME ...)` form in `filter.janet` beside `config.jdn`
-  defines the filter `NAME`. A JMESPath filter, a plain string in `:filters`
-  or `{:jp EXPRESSION}`, is now an error. Rewrite each as a Janet function.
+  `(define-filter NAME ...)` form in `config.janet` defines the filter
+  `NAME`. A JMESPath filter, a plain string in `:filters` or
+  `{:jp EXPRESSION}`, is now an error. Rewrite each as a Janet function.
   `herd tree` no longer shows `broken: needs jp`.
+- A list filter can take arguments: `-f NAME:ARG` calls its function with
+  the entry and then the strings `ARG`, split as for the arguments of a
+  checkout filter.
+- `:use-filters` entries can give arguments to a Janet list filter, as
+  `"group:platform"` or `"!group:platform"`.
+- A shell filter can hold a command for each VCS, as
+  `{:sh-git COMMAND :sh-jj COMMAND}` in `:filters`. A repository whose VCS
+  has no command does not pass.
 - The progress display no longer flickers. herd now repaints it in one
   write, without first erasing it.
 - The bash completion script now offers the options of `herd completions`.

@@ -68,6 +68,14 @@
     :vcs/jj :command-jj
     (unsupported id)))
 
+(defn filter-key
+  "The key of a shell filter that holds its command for the VCS `id`."
+  [id]
+  (case id
+    :vcs/git :sh-git
+    :vcs/jj :sh-jj
+    (unsupported id)))
+
 (defn state-command
   "The command that reports whether the working copy at `path` has changes."
   [id path]

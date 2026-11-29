@@ -49,28 +49,41 @@
                      (fn [repository] (= state (repository-state repository)))
                      jobs))
 
-(defn command-matches?
-  ``Whether the shell `command` exits 0 in the repository. A repository with
-  no working copy never matches, and the command is not run there. Status
-  126 and 127 mean the shell could not run the command, which is a mistake
-  rather than a repository that does not match, so they raise. The command
-  runs in `shell`, as process/shell-argv takes it, and in the environment
+(defn- command-status
+  ``The exit status of the shell `command` run in the repository. Status 126
+  and 127 mean the shell could not run the command, which is a mistake rather
+  than a repository that does not match, so they raise. The command runs in
+  `shell`, as process/shell-argv takes it, and in the environment
   run/command-environment gives a command, with `at` the location the
   repositories were selected from. Words in `arguments` are the positional
   parameters of the command. Its output is discarded, so it is asked not to
   color.``
+  [repository command shell at arguments]
+  (let [result (process/capture
+                 (process/shell-argv command (or arguments []) shell)
+                 :p
+                 (merge (run/command-environment repository false at)
+                        {:cwd (repository :path)}))]
+    (when (index-of (result :status) [126 127])
+      (error (string "cannot run " (describe command) ": "
+                     (string/trim (string (result :err))))))
+    (result :status)))
+
+(defn command-matches?
+  ``Whether the shell `command` exits 0 in the repository, as command-status
+  runs it. A `command` that is a dictionary holds a command for each VCS, by
+  :sh-git and :sh-jj; a repository whose VCS has none does not match. A
+  repository with no working copy never matches, and the command is not run
+  there.``
   [repository command &opt shell at arguments]
-  (if (vcs/detect (repository :path))
-    (let [result (process/capture
-                   (process/shell-argv command (or arguments []) shell)
-                   :p
-                   (merge (run/command-environment repository false at)
-                          {:cwd (repository :path)}))]
-      (when (index-of (result :status) [126 127])
-        (error (string "cannot run " (describe command) ": "
-                       (string/trim (string (result :err))))))
-      (zero? (result :status)))
-    false))
+  (when-let [vcs-id (vcs/detect (repository :path))]
+    (def selected (if (dictionary? command) (get command (vcs/filter-key vcs-id)) command))
+    (and selected (zero? (command-status repository selected shell at arguments)))))
+
+(defn- step-holds?
+  "Whether the step passes the repository as written, leaving `:exclude?` aside."
+  [repository step shell at]
+  (command-matches? repository (step :command) shell at (step :arguments)))
 
 (defn- step-matches?
   ``Whether the repository passes the checkout filter step `step`. Its
@@ -80,8 +93,8 @@
   [repository step shell at]
   (if (step :exclude?)
     (and (vcs/detect (repository :path))
-         (not (command-matches? repository (step :command) shell at (step :arguments))))
-    (command-matches? repository (step :command) shell at (step :arguments))))
+         (not (step-holds? repository step shell at)))
+    (step-holds? repository step shell at)))
 
 (defn filter-by-commands
   ``Keep the `repositories` that pass every one of the checkout filter

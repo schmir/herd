@@ -226,9 +226,12 @@ The default configuration directory is `$XDG_CONFIG_HOME/herd`, or
 `$HOME/.config/herd`. `HERD_CONFIG` can name either a configuration
 directory or a settings file. `--config PATH` selects the same kinds of
 paths for one invocation. When `PATH` is a settings file, herd reads the
-repository lists from that file's directory. A settings file is normally
-named `config.jdn`; it uses Janet data notation. The file contains data
-only. herd does not run it as code.
+repository lists from that file's directory. A settings file is named
+`config.jdn`; it uses Janet data notation. It contains data only, and herd
+does not run it as code. A Janet file goes with it, `config.janet`, the same
+name with `.janet` in place of `.jdn`. herd reads both when they are there,
+and either can be left out. A `PATH` that ends in `.janet` names the
+settings file that goes with it.
 
 Use `--version` or `-V` as the first argument to show the version before
 herd reads the configuration. `--licenses` as the first argument works the
@@ -356,25 +359,40 @@ error. herd calls the function with each entry of the list, as decoded JSON
 with string keys, and keeps the entry when the function answers with a value
 other than `nil` or `false`. A field a list does not carry reads as `nil`.
 The function runs in a fresh Janet environment, and an error it raises fails
-the filter. `{:sh COMMAND}` defines a checkout filter. Every dictionary form
-can also hold `:doc`, a non-empty string of one line.
-`herd completions filters` prints it in place of the form or command, so
-shell completion shows it. The help of each command that takes `-f` ends
-with the filters that the command can name, each with its `:doc`; a filter
-without one shows its name only. Checkout filters run in the checkout and
-keep repositories for which the command succeeds.
+the filter. `{:sh COMMAND}` defines a checkout filter.
+`{:sh-git COMMAND :sh-jj COMMAND}` defines one with a command for each VCS,
+as `:command-git` and `:command-jj` do for a custom command; either key can
+be left out, and a repository whose VCS has no command does not pass. `:sh`
+cannot be combined with them. Every dictionary form can also hold `:doc`, a
+non-empty string of one line. `herd completions filters` prints it in place
+of the form or command, so shell completion shows it. The help of each
+command that takes `-f` ends with the filters that the command can name,
+each with its `:doc`; a filter without one shows its name only. Checkout
+filters run in the checkout and keep repositories for which the command
+succeeds.
+
+A filter can take arguments, written after a colon: `-f NAME:ARG`. After a
+single colon, spaces separate the arguments, so `-f 'NAME:A B'` gives `A`
+and `B`. After a longer run of colons, that run does, so `NAME:::A B:::C`
+gives `A B` and `C`; this lets an argument hold a space or a colon. An empty
+argument is dropped. The arguments are strings. The function of a list
+filter is called with the entry and then the arguments, as in
+`(fn [entry name] ...)`. A shell command gets them as `$1`, `$2` and so on.
+A function that does not take the number of arguments given is an error,
+which names the filter and is raised before any repository is asked.
 
 `:use-filters` on a checkout row accepts list filters only. A name written
-as `"!name"` keeps what that filter leaves out, as `-x` does. A filter name
-in `:filters` cannot start with `!` or contain `:`. `-f` can name list
-filters, checkout filters, or a shell command. `clone` accepts list filters
-only; it rejects checkout filters and shell commands because it has no
-checkout in which to run them. List filters reduce every configured list.
-Checkout filters and command-line shell commands run in the selected
-checkouts. A checkout filter keeps a repository when it exits with status
-zero. Checkout filters receive the same `HERD_*` repository environment as
-commands; `HERD_COLOR` is always `never` because filter output is discarded.
-Multiple list filters run in the order given.
+as `"!name"` keeps what that filter leaves out, as `-x` does. An entry can
+give arguments after a colon, as in `"group:platform"` or
+`"!group:platform"`. A filter name in `:filters` cannot start with `!` or
+contain `:`. `-f` can name list filters, checkout filters, or a shell
+command. `clone` accepts list filters only; it rejects checkout filters and
+shell commands because it has no checkout in which to run them. List filters
+reduce every configured list. Checkout filters and command-line shell
+commands run in the selected checkouts. A checkout filter keeps a repository
+when it exits with status zero. Checkout filters receive the same `HERD_*`
+repository environment as commands; `HERD_COLOR` is always `never` because
+filter output is discarded. Multiple list filters run in the order given.
 
 `-x` accepts the same values as `-f` and keeps what they leave out. The `-f`
 and `-x` list filters run as one pipeline in the order given; `-x A` keeps
@@ -384,8 +402,8 @@ Status 126 and 127 are errors, and a repository that is not checked out is
 dropped. `clone` rejects `-x` with a checkout filter or command, as it does
 `-f`.
 
-A file `filter.janet` beside `config.jdn` can define list filters without an
-entry in `:filters`, with `define-filter`:
+A Janet file, `config.janet`, beside `config.jdn` can define list filters
+without an entry in `:filters`, with `define-filter`:
 
 ```janet
 (define-filter web
@@ -395,13 +413,48 @@ entry in `:filters`, with `define-filter`:
 ```
 
 The form is `(define-filter NAME [DOCSTRING] PARAMS BODY...)`. It defines
-the filter `NAME` as a Janet filter, as above, from a function of `PARAMS`.
-herd finds the top-level `define-filter` forms by reading the file, and runs
-the file only when a command applies one of its filters. The first line of
-the docstring is the `:doc` of the filter. The file can hold other
-definitions for the filters to use. `define-filter` is also available in
-`:janet` forms. A name defined both here and in `:filters` is an error. The
-file is read only when `config.jdn` exists.
+the filter `NAME` as a list filter, as above, from a function of `PARAMS`.
+herd finds the filters by running the file, so its top-level code runs on
+every command. The first line of the docstring is the `:doc` of the filter.
+The file can hold other definitions for the filters to use. `define-filter`
+is also available in `:janet` forms. A name defined both here and in
+`:filters` is an error.
+
+The file can also define a function `configure`, which herd calls once with
+the data of `config.jdn`, or with an empty dictionary without that file.
+What it returns is the settings, the same dictionary as `config.jdn` holds,
+so it can change or compute them:
+
+```janet
+(defn configure [settings]
+  (merge settings {:jobs (length (os/dir "/srv"))}))
+```
+
+A `configure` can look at the machine it runs on. This one leaves out the
+checkout rows whose anchor directory is not there, so one `config.jdn`
+serves several machines. A relative anchor is below the home directory, and
+`os/stat` answers nil for a path that does not exist:
+
+```janet
+(defn configure [settings]
+  (def home (os/getenv "HOME"))
+  (defn directory [anchor]
+    (cond
+      (string/has-prefix? "/" anchor) anchor
+      (string/has-prefix? "~/" anchor) (string home (string/slice anchor 1))
+      (string home "/" anchor)))
+  (defn present? [row]
+    (def anchor (row :anchor))
+    (or (not (string? anchor))
+        (= :directory (os/stat (directory anchor) :mode))))
+  (put (merge settings) :checkouts
+       (filter present? (get settings :checkouts []))))
+```
+
+The dictionary is evaluated, so a `:janet` form in it needs a quote,
+`'(fn [entry] ...)`, but `define-filter` is simpler. Without `configure`,
+the settings are the data. A mistake in the settings is named with the file
+that holds them: `config.janet` with `configure`, `config.jdn` without.
 
 ### Custom commands
 

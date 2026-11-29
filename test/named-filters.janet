@@ -249,15 +249,40 @@
 
 # --- the filters file -----------------------------------------------------
 
+(defn discover
+  "The filters of the settings file `file`."
+  [file]
+  ((named-filters/load-code-file file) :filters))
+
 (with-fixture dir
-  (assert (deep= {} (named-filters/discover dir))
-          "a directory without the filters file has no filters")
-  (spit (path/join dir named-filters/filters-file-name)
+  (def file (path/join dir "config.janet"))
+  (spit file "")
+  (assert (deep= {} (discover file)) "a file without define forms has no filters")
+  (assert (nil? ((named-filters/load-code-file file) :configure))
+          "and no function configure")
+  (spit file "(defn configure [settings] (merge settings {:jobs (+ 1 1)}))\n")
+  (assert (= [1 2] (let [result (((named-filters/load-code-file file) :configure) {:a 1})]
+                     [(result :a) (result :jobs)]))
+          "the function configure takes the settings and gives the new ones")
+  (spit file "(def configure 1)\n")
+  (assert (string/find "must be a function"
+                       (error-message (fn [] (named-filters/load-code-file file))))
+          "configure is a function")
+  (spit file
+        (string "(defn configure [s] s)\n(define-filter all [entry] true)\n"))
+  (def registry (discover file))
+  (assert (named-filters/list-filter? registry "all")
+          "a file with config still defines filters")
+  (assert (= 2 (length (named-filters/narrow registry entries (steps "all") (steps))))
+          "and runs them"))
+
+(with-fixture dir
+  (spit (path/join dir "config.janet")
         (string "(define-filter only-a\n  \"Keep a.\\nMore.\"\n  [entry]\n  (= \"a\" (entry \"path\")))\n"
                 "(define-filter all [entry] true)\n"
                 "(defn filter-other [entry] true)\n"
                 "(defn helper [entry] true)\n"))
-  (def found (named-filters/discover dir))
+  (def found (discover (path/join dir "config.janet")))
   (assert (deep= @["all" "only-a"] (sorted (keys found)))
           "only define-filter forms are filters")
   (assert (= "Keep a." ((found "only-a") :doc)) "the first docstring line is the doc")
@@ -270,19 +295,106 @@
           "so does one without a docstring"))
 
 (with-fixture dir
-  (def file (path/join dir named-filters/filters-file-name))
+  (def file (path/join dir "config.janet"))
   (spit file "(def wanted \"b\")\n(define-filter mine [entry] (= wanted (entry \"path\")))\n")
-  (def registry (named-filters/discover dir))
+  (def registry (discover (path/join dir "config.janet")))
   (assert (deep= @["b"] (paths (named-filters/narrow registry entries (steps "mine") (steps))))
           "a filter of the file can use what the file defines")
   (os/rm file)
-  (assert (string/find "cannot read"
-                       (error-message (fn [] (named-filters/narrow registry entries (steps "mine") (steps)))))
-          "a file that has gone is reported against the filter")
+  (assert (deep= @["b"] (paths (named-filters/narrow registry entries (steps "mine") (steps))))
+          "the file is not read again when the filter is applied")
   (spit file "(define-filter bad:name [entry] true)\n")
   (assert (string/find "contains \":\""
-                       (error-message (fn [] (named-filters/discover dir))))
+                       (error-message (fn [] (discover (path/join dir "config.janet")))))
           "a name that no filter can have is refused"))
+
+(with-fixture dir
+  (def file (path/join dir "config.janet"))
+  (def log (path/join dir "runs"))
+  (spit file
+        (string "(spit " (describe log) " \"x\" :ab)\n"
+                "(define-filter always [entry] true)\n"))
+  (def registry (discover file))
+  (named-filters/narrow registry entries (steps "always") (steps))
+  (named-filters/narrow registry entries (steps "always") (steps))
+  (assert (= "x" (string (slurp log))) "the code of the file runs once, however often a filter runs"))
+
+# --- shell filters in the registry ----------------------------------------
+
+(let [registry (named-filters/validate-registry
+                 {"plain" {:sh "true" :doc "Plain."}
+                  "by-vcs" {:sh-git "git true" :sh-jj "jj true"}
+                  "jj-only" {:sh-jj "jj true"}})]
+  (assert (= "true" (named-filters/checkout-filter-command registry "plain"))
+          "a shell filter is a command filter")
+  (assert (not (named-filters/list-filter? registry "plain")) "and not a list filter")
+  (assert (deep= {:sh-git "git true" :sh-jj "jj true"}
+                 (named-filters/checkout-filter-command registry "by-vcs"))
+          "a shell filter can hold a command for each VCS")
+  (assert (deep= {:sh-jj "jj true"} (named-filters/checkout-filter-command registry "jj-only"))
+          "or for one of them")
+  (assert (not (named-filters/list-filter? registry "by-vcs")) "it is not a list filter"))
+
+(assert (string/find ":sh-git" (error-message (fn [] (named-filters/validate-registry {"a" {:sh-git ""}}))))
+        "a command for a VCS is not empty")
+(assert (string/find "exactly one"
+                     (error-message (fn [] (named-filters/validate-registry {"a" {:sh "x" :sh-jj "y"}}))))
+        ":sh does not go with a command for a VCS")
+(assert (string/find "exactly one"
+                     (error-message (fn [] (named-filters/validate-registry
+                                             {"a" {:sh-jj "y" :janet '(fn [e] true)}}))))
+        "nor does :janet")
+
+# --- arguments of a filter -------------------------------------------------
+
+(let [registry {"path" {:janet '(fn [entry wanted] (= wanted (entry "path")))}
+                "any" {:janet '(fn [entry & wanted] (truthy? (index-of (entry "path") wanted)))}
+                "plain" {:janet '(fn [entry] true)}}
+      call (fn [name arguments &opt exclude?]
+             (named-filters/apply-filters
+               entries [{:name name :filter (first (string/split ":" name))
+                         :arguments arguments :exclude? exclude?}]
+               registry))]
+  (assert (deep= @["b"] (paths (call "path:b" ["b"])))
+          "the function gets the arguments after the entry")
+  (assert (deep= @["a"] (paths (call "path:b" ["b"] true)))
+          "an exclusion keeps what the function rejects")
+  (assert (deep= @["a" "b"] (paths (call "any:a b" ["a" "b"])))
+          "a function can take any number of arguments")
+  (assert (string/find "called with 1 argument"
+                       (error-message (fn [] (call "plain:x" ["x"]))))
+          "a function that takes none refuses one")
+  (assert (string/find "called with 0 arguments"
+                       (error-message (fn [] (call "path" []))))
+          "a function that needs one refuses none"))
+
+(with-fixture dir
+  (spit (path/join dir "config.janet")
+        "(define-filter same [entry] true)\n(define-filter same [entry] false)\n")
+  (assert (string/find "defined twice"
+                       (error-message (fn [] (discover (path/join dir "config.janet")))))
+          "a name belongs to one filter"))
+
+(let [registry {"group" {:janet '(fn [entry name] (= name (entry "path")))}
+                "here" {:sh "true"}}]
+  (assert (deep= {:name "group:a" :exclude? false :filter "group" :arguments @["a"]}
+                 (named-filters/row-step "group:a"))
+          "a row filter written with arguments names its filter")
+  (assert (deep= {:name "group:a b" :exclude? true :filter "group" :arguments @["a" "b"]}
+                 (named-filters/row-step "!group:a b"))
+          "after a \"!\", and with several arguments")
+  (assert (deep= {:name "plain" :exclude? false} (named-filters/row-step "plain"))
+          "a filter without arguments is as before")
+  (named-filters/require-list-filters registry ["group:a" "!group:a"] "a row")
+  (assert (string/find "unknown filter"
+                       (error-message (fn [] (named-filters/require-list-filters registry ["nope:a"] "a row"))))
+          "the name before the colon is checked")
+  (assert (string/find "only the command line"
+                       (error-message (fn [] (named-filters/require-list-filters registry ["here"] "a row"))))
+          "a shell filter is for the command line only")
+  (assert (deep= @["a"]
+                 (paths (named-filters/narrow registry entries [(named-filters/row-step "group:a")] [])))
+          "a row filter with arguments narrows a list"))
 
 # --- read-repository-list ----------------------------------------------------------
 

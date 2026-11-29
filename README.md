@@ -100,7 +100,8 @@ are checked out.
 ### Settings
 
 An optional `config.jdn` in the configuration directory carries the
-settings:
+settings. A `config.janet` beside it can define filters and change the
+settings (see [filters](#filters)):
 
 ```janet
 {:jobs 6
@@ -259,14 +260,15 @@ Filters are named in `:filters`, and everything else refers to them by name:
 `{:janet FORM}` holds a Janet form that evaluates to the function. The form
 is data in `config.jdn`, as it is anywhere in Janet, so it needs no quotes
 and an editor can match its parentheses. Write several definitions as
-`(do (def limit 3) (fn [entry] ...))`, or put them in `filter.janet`. The
+`(do (def limit 3) (fn [entry] ...))`, or put them in `config.janet`. The
 form runs in a fresh Janet environment with the core library, and an error
 that the function raises fails the filter. A string is not a filter: write
 the form itself. A name nothing defines is an error rather than a selection
 that quietly matches nothing.
 
-A file named `filter.janet` beside `config.jdn` can define filters without
-an entry in `:filters`, with `define-filter`:
+A `config.janet` in the configuration directory, beside `config.jdn` if
+there is one, is Janet code. It can define filters without an entry in
+`:filters`, with `define-filter`:
 
 ```janet
 (define-filter platform
@@ -279,10 +281,17 @@ an entry in `:filters`, with `define-filter`:
 ```
 
 The form is `(define-filter NAME [DOCSTRING] PARAMS BODY...)`. `herd` finds
-these forms by reading the file, so it runs the file only when a command
-applies one of its filters. The first line of the docstring is the `:doc` of
-the filter (see below). The file can hold other definitions that the filters
-use. A name defined both there and in `:filters` is an error.
+the filters by running the file, so top-level code in it runs on every
+command. The first line of the docstring is the `:doc` of the filter (see
+below). The file can hold other definitions that the filters use. A name
+defined both there and in `:filters` is an error.
+
+A list filter can take arguments. Write them after a colon, as for a
+checkout filter: `-f group:platform` calls the function with the entry and
+then the string `"platform"`, as in
+`(define-filter group [entry name] (= (entry "group") name))`. A function
+that does not take that many arguments is an error. `:use-filters` takes
+them too: `"group:platform"`, or `"!group:platform"` to exclude.
 
 A `:checkouts` row takes its filters in `:use-filters`, always as an array,
 and they run as a pipeline: the first is applied to the list, the second to
@@ -373,11 +382,25 @@ other than 0. Status 126 and 127 are still a mistake, and a repository that
 is not checked out is still dropped. For a command given in place of a name,
 `-x 'cmd'` does the same as `-f '! cmd'`.
 
-A shell filter (`:sh`) named in `:filters` takes arguments after a colon:
-`-f me-active:1w` or `-f 'me-active:1w 5w'`. After a single colon, spaces
-separate the arguments. After a longer run of colons, that run does:
-`me-active:::foo bar:::baz` gives `foo bar` and `baz`. The arguments become
-`$1`, `$2` and so on in the command. A Janet filter takes none.
+A shell filter can hold a command for each VCS, as a custom command does
+with `:command-git` and `:command-jj`: write `:sh-git`, `:sh-jj` or both in
+place of `:sh`. A repository whose VCS has no command does not pass the
+filter, as one that is not checked out does not.
+
+```janet
+{:filters
+ {"ahead"
+  {:sh-git `test "$(git rev-list --count '@{u}..HEAD')" -gt 0`
+   :sh-jj `test -n "$(jj log --no-graph -T true -r '(::@ ~ ::remote_bookmarks()) ~ empty()')"`
+   :doc "Has commits that no remote has."}}}
+```
+
+A checkout filter that is a shell command (`:sh`) named in `:filters` takes
+arguments after a colon: `-f me-active:1w` or `-f 'me-active:1w 5w'`. After
+a single colon, spaces separate the arguments. After a longer run of colons,
+that run does: `me-active:::foo bar:::baz` gives `foo bar` and `baz`. The
+arguments become `$1`, `$2` and so on in the command. A filter that is a
+Janet function gets them as its arguments after the entry.
 
 A command runs through `sh -c` with the repository as its working directory,
 nothing on its input and its output discarded, and keeps the repository when
@@ -391,14 +414,14 @@ neither a filter nor a program on `PATH` is reported before anything is
 read, with the filters there are, since it is most likely a filter name with
 a typo in it.
 
-Commands run after the selection, so the Janet filters among the `-f` values
+Commands run after the selection, so the list filters among the `-f` values
 narrow the lists first, in the order written, and the commands then narrow
 what is left, along with `--dirty` and `--clean`. For the same reason only
 the command line can use one: a `:use-filters` in a row or in
-`:checkout-defaults` naming a shell filter is an error, and so is `clone -f`
-with a command, as clone is what makes the checkouts a command would run in.
-`list` applies them to the configured repositories only, and leaves the
-extra ones it finds on disk alone.
+`:checkout-defaults` naming a checkout filter is an error, and so is
+`clone -f` with a command, as clone is what makes the checkouts a command
+would run in. `list` applies them to the configured repositories only, and
+leaves the extra ones it finds on disk alone.
 
 ### Custom commands
 
