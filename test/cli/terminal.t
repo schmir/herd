@@ -127,7 +127,7 @@ colored. Nothing is left on the terminal but the progress display and the
 count.
 
   $ echo "{:pager \"cat >'$ROOT/paged'\"}" >"$CONFIG/config.jdn"
-  $ tty herd run -j 1 --pager --show-output always echo hi | grep -a -c -e '✓' -e '| '
+  $ tty --columns 21 herd run -j 1 --pager --show-output always echo hi | grep -a -c -e '✓' -e '| '
   0
   [1]
   $ sed "s|$ROOT|\$ROOT|g" "$ROOT/paged"
