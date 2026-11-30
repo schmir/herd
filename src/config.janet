@@ -2,6 +2,7 @@
 
 (import spork/json)
 (import spork/path)
+(import ./builtin-filters)
 (import ./checkout)
 (import ./named-filters)
 (import ./parallel)
@@ -211,7 +212,7 @@
     (when (has-key? written name)
       (error (string "filter " (describe name)
                      " is in :filters and defined with define-filter"))))
-  (def filters (struct ;(kvs written) ;(kvs found)))
+  (def filters (struct ;(kvs builtin-filters/registry) ;(kvs written) ;(kvs found)))
   (def defaults (validate-checkout-defaults (get settings-file :checkout-defaults {})))
   (named-filters/require-list-filters filters (get defaults :use-filters []) ":checkout-defaults")
   (eachp [index checkout-row] checkout-rows
@@ -463,11 +464,12 @@
   # another row had selected.
   (def selected @{})
   (seq [placement :in (resolve-checkout-rows source checkout-rows)]
-    (def chain [;(placement :use-filters) ;names])
+    (def chain [(placement :vcs) ;(placement :use-filters) ;names])
     (def kept
       (or (get selected chain)
           (let [computed (validate-repository-list
-                           (named-filters/narrow filters (load-entries) (placement :use-filters) names))]
+                           (named-filters/narrow filters (load-entries) (placement :use-filters) names
+                                                 (placement :vcs)))]
             (put selected chain computed)
             computed)))
     {:placement placement

@@ -253,23 +253,39 @@ the filters it can use, and a command that takes no filter lists none.
   $ for command in list run mark; do herd $command --help | sed -n '/Filters:/,$p'; done
    Filters:
     active
+    field       Repositories with a field that matches the glob: field:KEY=GLOB
     has-readme  Has a README.md.
+    path        Repositories whose path matches the glob: path:team/*
     tier1       Repositories of the first tier.
+    url         Repositories with a clone URL that matches the glob: url:**github.com**
+    vcs         Repositories that use the VCS NAME: vcs:git or vcs:jj
   
    Filters:
     active
+    field       Repositories with a field that matches the glob: field:KEY=GLOB
     has-readme  Has a README.md.
+    path        Repositories whose path matches the glob: path:team/*
     tier1       Repositories of the first tier.
+    url         Repositories with a clone URL that matches the glob: url:**github.com**
+    vcs         Repositories that use the VCS NAME: vcs:git or vcs:jj
   
    Filters:
     active
+    field       Repositories with a field that matches the glob: field:KEY=GLOB
     has-readme  Has a README.md.
+    path        Repositories whose path matches the glob: path:team/*
     tier1       Repositories of the first tier.
+    url         Repositories with a clone URL that matches the glob: url:**github.com**
+    vcs         Repositories that use the VCS NAME: vcs:git or vcs:jj
   
   $ herd clone --help | sed -n '/Filters:/,$p'
    Filters:
     active
+    field   Repositories with a field that matches the glob: field:KEY=GLOB
+    path    Repositories whose path matches the glob: path:team/*
     tier1   Repositories of the first tier.
+    url     Repositories with a clone URL that matches the glob: url:**github.com**
+    vcs     Repositories that use the VCS NAME: vcs:git or vcs:jj
   
   $ herd tree --help | grep -c Filters:
   0
@@ -282,8 +298,7 @@ Without filters, the help has no such section.
 
   $ echo '{}' >"$CONFIG/config.jdn"
   $ herd list --help | grep -c Filters:
-  0
-  [1]
+  1
   $ cat >"$CONFIG/config.jdn" <<'EOF'
   > {:jobs 2
   >  :commands {"mark" {:command "touch marker"

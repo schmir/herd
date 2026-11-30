@@ -406,6 +406,27 @@ Status 126 and 127 are errors, and a repository that is not checked out is
 dropped. `clone` rejects `-x` with a checkout filter or command, as it does
 `-f`.
 
+#### Built-in filters
+
+herd has these list filters without any settings. They read the entries of
+the repository lists. A filter of the same name in `:filters` or in
+`config.janet` replaces the built-in one. They take their arguments as
+above. A GLOB is a pattern that must match the whole value. In it, `*`
+matches any run of characters but `/`, and `?` matches one character but
+`/`. `**` matches any run of characters, `/` included. `**/` does so too,
+and also matches nothing, so `**/api` matches `api`, `team/api` and
+`a/b/api`. `team/**` matches everything below `team/`. A backslash makes the
+next character match as itself. herd does not know what a field holds, so
+every filter uses these rules. To match a URL, write `**` where the URL has
+slashes, as in `url:**github.com/acme/*`.
+
+| Filter           | Keeps the repositories that                                             |
+| ---------------- | ----------------------------------------------------------------------- |
+| `vcs:NAME`       | use the VCS `git` or `jj`, as the entry, its row or the defaults set it |
+| `path:GLOB`      | have a `path` that matches GLOB, as in `path:team/*`                    |
+| `url:GLOB`       | have a `clone_url` or `ssh_url` that matches GLOB                       |
+| `field:KEY=GLOB` | have a field KEY, a string, number or boolean, that matches GLOB        |
+
 A Janet file, `config.janet`, beside `config.jdn` can define list filters
 without an entry in `:filters`, with `define-filter`:
 

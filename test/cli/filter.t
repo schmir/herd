@@ -26,14 +26,14 @@ Filters narrow one after the other.
   $ herd list -f platform -x platform
   No configured repository is left by filters "platform" and not "platform"
   $ herd list -x nope
-  "nope" is neither a configured filter nor a command; configured filters are "none", "platform"
+  "nope" is neither a configured filter nor a command; configured filters are "field", "none", "path", "platform", "url", "vcs"
   [1]
 
 A name that is neither a filter nor a program is reported, with the filters
 there are.
 
   $ herd list -f nope
-  "nope" is neither a configured filter nor a command; configured filters are "none", "platform"
+  "nope" is neither a configured filter nor a command; configured filters are "field", "none", "path", "platform", "url", "vcs"
   [1]
 
 A program is taken to be a shell command. It runs in the checkouts, and

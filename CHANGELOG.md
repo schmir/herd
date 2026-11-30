@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- herd now has built-in list filters: `vcs:NAME`, `path:GLOB`, `url:GLOB`
+  and `field:KEY=GLOB`. A GLOB uses `*` and `?`, which do not match `/`, and
+  `**`, which does. A filter of the same name in the settings replaces the
+  built-in one.
+
 - Each command now runs in a session of its own. A command that opens the
   terminal itself, such as `sudo` or an old `ssh`, now fails at once instead
   of waiting for an answer behind the progress display. The first Ctrl-C

@@ -60,10 +60,14 @@ after -C, and files after -c. A number has nothing to offer.
 
   $ bash_offers list -f ''
   active
+  field
   has-readme
   has-tests
+  path
   tier1
   tier2
+  url
+  vcs
   $ bash_offers list --exclude 'has-'
   has-readme
   has-tests

@@ -336,7 +336,10 @@
 (defn narrow
   ``Return the repository list `entries`, decoded JSON, narrowed by the list
   filter steps of a row, `row-steps`, and then by the filter steps given with
-  -f and -x, `command-line-steps`. `registry` holds the list filters.``
-  [registry entries row-steps command-line-steps]
-  (apply-filters (apply-filters entries row-steps registry)
-                 command-line-steps registry))
+  -f and -x, `command-line-steps`. `registry` holds the list filters.
+  `default-vcs` is the name of the VCS that the row gives to an entry that
+  sets none, or nil. A filter function reads it with `(dyn :herd-default-vcs)`.``
+  [registry entries row-steps command-line-steps &opt default-vcs]
+  (with-dyns [:herd-default-vcs default-vcs]
+    (apply-filters (apply-filters entries row-steps registry)
+                   command-line-steps registry)))

@@ -2,6 +2,7 @@
 (use spork/test)
 (import spork/path)
 (import spork/sh)
+(import ../src/builtin-filters)
 (import ../src/location)
 (import ../src/config)
 (import ../src/named-filters)
@@ -355,7 +356,7 @@
                        :filter-values (steps "fooo")}
                       mixed-settings))
   (assert (deep= {:kind :mistyped-filter :value "fooo"
-                  :known @["foo" "marked"]}
+                  :known (sorted [;(keys builtin-filters/registry) "foo" "marked"])}
                  (result :reason)))
   (assert (empty? (result :repositories)))
   (assert (nil? (result :catalog)) "nothing is loaded for a mistake in the arguments")
@@ -365,7 +366,7 @@
                                           mixed-settings)
                         [:reason :kind]))
           "a word naming a program is a command")
-  (assert (deep= {:kind :mistyped-filter :value "fooo" :known @["foo" "marked"]}
+  (assert (deep= {:kind :mistyped-filter :value "fooo" :known (sorted [;(keys builtin-filters/registry) "foo" "marked"])}
                  ((selection/select {:directory config-dir :at-path "/srv"
                                      :filter-values (steps (exclude "fooo"))}
                                     mixed-settings) :reason))

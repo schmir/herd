@@ -2,6 +2,7 @@
 (use spork/test)
 (import spork/path)
 (import spork/sh)
+(import ../src/builtin-filters)
 (import ../src/config)
 (import ../src/named-filters)
 
@@ -318,8 +319,8 @@
   (assert (empty? (get-in loaded [:settings :checkouts])) "and no checkouts")
   (def unconfigured (config/load-settings nil reserved))
   (assert (= 6 (unconfigured :jobs)) "no file to read is no settings either")
-  (assert (empty? (get-in loaded [:settings :filters]))
-          "an absent file leaves no filters")
+  (assert (deep= builtin-filters/registry (get-in loaded [:settings :filters]))
+          "an absent file leaves only the built-in filters")
   (def data (path/join dir "config.jdn"))
   (def code (path/join dir "config.janet"))
   (defn load-error []
@@ -506,7 +507,7 @@
   (def settings (get (config/load-settings (path/join dir "config.jdn") reserved) :settings))
   (assert (and (empty? (settings :checkout-defaults))
                (empty? (settings :checkouts))
-               (empty? (settings :filters)))
+               (deep= builtin-filters/registry (settings :filters)))
           "a file with no settings in it reads as no settings")
   (sh/rm dir))
 
@@ -875,7 +876,11 @@
                               {:list "work.json" :use-filters ["platform"]}
                               {:list "work.json" :use-filters []}]})
       checkouts (config/checkout-rows-for-list settings "work.json")]
-  (assert (deep= {"active" {:janet '(fn [e] true)} "platform" {:janet '(fn [e] false)}} (settings :filters))
+  (assert (deep= (table/to-struct
+                   (merge builtin-filters/registry
+                          {"active" {:janet '(fn [e] true)}
+                           "platform" {:janet '(fn [e] false)}}))
+                 (settings :filters))
           "the registry is carried with the settings")
   (assert (deep= ["active"] ((checkouts 0) :use-filters))
           "a row that names no filter inherits the default one")

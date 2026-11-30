@@ -66,9 +66,13 @@ herd finds them by running the file, which needs no config.jdn.
   $ herd list -f web | sed "s|$ROOT|\$ROOT|g"
   missing\t$ROOT/home/src/web\t$ROOT/origins/web (esc)
   $ herd list -f helper
-  "helper" is neither a configured filter nor a command; configured filters are "web"
+  "helper" is neither a configured filter nor a command; configured filters are "field", "path", "url", "vcs", "web"
   [1]
   $ herd completions filters
+  field\tRepositories with a field that matches the glob: field:KEY=GLOB (esc)
+  path\tRepositories whose path matches the glob: path:team/* (esc)
+  url\tRepositories with a clone URL that matches the glob: url:**github.com** (esc)
+  vcs\tRepositories that use the VCS NAME: vcs:git or vcs:jj (esc)
   web\tKeep the web repository. (esc)
 
 A config.janet that does not read is an error.
@@ -86,7 +90,11 @@ the data of config.jdn, and the filters of both files are known.
   > {:filters {"has-notes" {:sh "test -e NOTES" :doc "Has a NOTES file."}}}
   > JDN
   $ herd completions filters
+  field\tRepositories with a field that matches the glob: field:KEY=GLOB (esc)
   has-notes\tHas a NOTES file. (esc)
+  path\tRepositories whose path matches the glob: path:team/* (esc)
+  url\tRepositories with a clone URL that matches the glob: url:**github.com** (esc)
+  vcs\tRepositories that use the VCS NAME: vcs:git or vcs:jj (esc)
   web\tKeep the web repository. (esc)
 
 A function configure in config.janet gets the data of config.jdn, or an empty
@@ -102,7 +110,11 @@ them.
   > JANET
   $ rm "$CONFIG/config.jdn"
   $ herd completions filters
+  field\tRepositories with a field that matches the glob: field:KEY=GLOB (esc)
   has-marker\tHas NOTES. (esc)
+  path\tRepositories whose path matches the glob: path:team/* (esc)
+  url\tRepositories with a clone URL that matches the glob: url:**github.com** (esc)
+  vcs\tRepositories that use the VCS NAME: vcs:git or vcs:jj (esc)
   web\tKeep the web repository. (esc)
 
 The data reaches configure, which can keep or replace what it holds.
@@ -116,8 +128,12 @@ The data reaches configure, which can keep or replace what it holds.
   >        (merge (settings :filters) {"has-marker" {:sh "test -e MARKER"}})))
   > JANET
   $ herd completions filters
+  field\tRepositories with a field that matches the glob: field:KEY=GLOB (esc)
   has-marker\ttest -e MARKER (esc)
   has-notes\tHas a NOTES file. (esc)
+  path\tRepositories whose path matches the glob: path:team/* (esc)
+  url\tRepositories with a clone URL that matches the glob: url:**github.com** (esc)
+  vcs\tRepositories that use the VCS NAME: vcs:git or vcs:jj (esc)
 
 A configure that does not return a dictionary is an error, named with the file.
 
@@ -160,6 +176,10 @@ A shell filter takes the arguments of -f NAME:ARG as $1, $2 and so on, and
   ok\t$ROOT/home/src/api\t$ROOT/origins/api (esc)
   ok\t$ROOT/home/src/web\t$ROOT/origins/web (esc)
   $ herd completions filters
+  field\tRepositories with a field that matches the glob: field:KEY=GLOB (esc)
   git?\tIs a Git checkout. (esc)
   has-file\tHas the file NAME. (esc)
+  path\tRepositories whose path matches the glob: path:team/* (esc)
   says\tA file NAME holds the text TEXT. (esc)
+  url\tRepositories with a clone URL that matches the glob: url:**github.com** (esc)
+  vcs\tRepositories that use the VCS NAME: vcs:git or vcs:jj (esc)

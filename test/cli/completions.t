@@ -47,7 +47,11 @@ shows its :doc, or its source or command when it has none.
 
   $ herd completions filters
   active\t(fn [e] (e "active")) (esc)
+  field\tRepositories with a field that matches the glob: field:KEY=GLOB (esc)
   has-readme\ttest -f README.md (esc)
   has-tests\tHas a test directory. (esc)
+  path\tRepositories whose path matches the glob: path:team/* (esc)
   tier1\t(fn [e] (= (e "tier") 1)) (esc)
   tier2\tRepositories of the second tier. (esc)
+  url\tRepositories with a clone URL that matches the glob: url:**github.com** (esc)
+  vcs\tRepositories that use the VCS NAME: vcs:git or vcs:jj (esc)
