@@ -41,13 +41,19 @@
 #endif
 
 /* A pipe whose ends close in any child that does not dup2 one of them. */
-static void make_pipe(int fds[2]) {
+static int make_pipe(int fds[2]) {
     if (pipe(fds) != 0) {
-        janet_panicf("pipe: %s", strerror(errno));
+        return errno;
     }
     for (int i = 0; i < 2; i++) {
-        fcntl(fds[i], F_SETFD, FD_CLOEXEC);
+        if (fcntl(fds[i], F_SETFD, FD_CLOEXEC) == -1) {
+            int reason = errno;
+            close(fds[0]);
+            close(fds[1]);
+            return reason;
+        }
     }
+    return 0;
 }
 
 /* The descriptor behind a Janet stream or file given as input, or -1. */
@@ -170,12 +176,11 @@ static int start_child(pid_t *pid, char *const argv[], char *const envp[],
     char *program = find_program(argv[0], cwd, &error);
     if (program == NULL) return error;
     int report[2];
-    if (pipe(report) != 0) {
+    error = make_pipe(report);
+    if (error != 0) {
         free(program);
-        return errno;
+        return error;
     }
-    fcntl(report[0], F_SETFD, FD_CLOEXEC);
-    fcntl(report[1], F_SETFD, FD_CLOEXEC);
     sigset_t none;
     sigemptyset(&none);
 
@@ -276,8 +281,19 @@ static Janet cfun_spawn(int32_t argc, Janet *argv) {
     char **envp = environment_from(env);
 
     int out[2], err[2];
-    make_pipe(out);
-    make_pipe(err);
+    int pipe_error = make_pipe(out);
+    if (pipe_error == 0) {
+        pipe_error = make_pipe(err);
+        if (pipe_error != 0) {
+            close(out[0]);
+            close(out[1]);
+        }
+    }
+    if (pipe_error != 0) {
+        free_strings(child_argv);
+        free_strings(envp);
+        janet_panicf("pipe: %s", strerror(pipe_error));
+    }
 
     int status = start_child(&pid, child_argv, envp, cwd, input, out[1], err[1]);
 
