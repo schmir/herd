@@ -212,7 +212,8 @@
     (when (has-key? written name)
       (error (string "filter " (describe name)
                      " is in :filters and defined with define-filter"))))
-  (def filters (struct ;(kvs builtin-filters/registry) ;(kvs written) ;(kvs found)))
+  (def filters (named-filters/check-uses
+                 (struct ;(kvs builtin-filters/registry) ;(kvs written) ;(kvs found))))
   (def defaults (validate-checkout-defaults (get settings-file :checkout-defaults {})))
   (named-filters/require-list-filters filters (get defaults :use-filters []) ":checkout-defaults")
   (eachp [index checkout-row] checkout-rows

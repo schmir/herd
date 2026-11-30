@@ -6,6 +6,8 @@
   and `field:KEY=GLOB`. A GLOB uses `*` and `?`, which do not match `/`, and
   `**`, which does. A filter of the same name in the settings replaces the
   built-in one.
+- A filter in `:filters` can now be `{:use STEPS}`, which defines it in
+  terms of other list filters, as in `["path:**/frontends/**" "!vcs:jj"]`.
 
 - Each command now runs in a session of its own. A command that opens the
   terminal itself, such as `sudo` or an old `ssh`, now fails at once instead

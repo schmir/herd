@@ -375,6 +375,23 @@ each with its `:doc`; a filter without one shows its name only. Checkout
 filters run in the checkout and keep repositories for which the command
 succeeds.
 
+`{:use STEPS}` defines a list filter in terms of other list filters. `STEPS`
+is a non-empty array of strings, written as `:use-filters` writes them: a
+filter name, with arguments after a colon, or `"!name"` to keep what that
+filter leaves out. The filter keeps what all of its steps keep, as they run
+in order. `-x` on it keeps what the whole run leaves out. It takes no
+arguments of its own. A step names a list filter, built in or defined, and
+not a checkout filter or a shell command. herd raises an error when the
+settings load if a step names an unknown filter, or if filters use each
+other in a cycle. `:use` cannot be combined with `:sh`, `:sh-git`, `:sh-jj`
+or `:janet`. Completion shows the `:doc` of the filter, or its steps without
+one.
+
+```janet
+{:filters {"frontends" {:use ["path:**/frontends/**" "!vcs:jj"]
+                        :doc "Frontend repositories that use Git"}}}
+```
+
 A filter can take arguments, written after a colon: `-f NAME:ARG`. After a
 single colon, spaces separate the arguments, so `-f 'NAME:A B'` gives `A`
 and `B`. After a longer run of colons, that run does, so `NAME:::A B:::C`

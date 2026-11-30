@@ -487,4 +487,54 @@
   (assert (= 2 (length (log-lines runs)))
           "the shared chain is filtered once, the distinct one again"))
 
+# --- :use -------------------------------------------------------------------
+
+(assert-error ":use needs steps"
+              (named-filters/validate-registry {"a" {:use []}}))
+(assert-error ":use needs strings"
+              (named-filters/validate-registry {"a" {:use [1]}}))
+(assert-error ":use cannot be combined with :sh"
+              (named-filters/validate-registry {"a" {:use ["b"] :sh "true"}}))
+(assert-no-error ":use with :doc is a filter"
+                 (named-filters/validate-registry {"a" {:use ["b"] :doc "x"}}))
+
+(def use-registry
+  {"a-only" (keeps-paths "a")
+   "b-only" (keeps-paths "b")
+   "both" {:use ["a-only" "b-only"]}
+   "not-a" {:use ["!a-only"]}
+   "chain" {:use ["not-a"]}})
+
+(assert (named-filters/list-filter? use-registry "both") ":use makes a list filter")
+(assert (= use-registry (named-filters/check-uses use-registry)))
+(assert (deep= @[] (paths (named-filters/narrow use-registry entries (steps) (steps "both"))))
+        "steps run in order, so a path cannot be both")
+(assert (deep= @["b"] (paths (named-filters/narrow use-registry entries (steps) (steps "not-a"))))
+        "a step with ! keeps what the filter leaves out")
+(assert (deep= @["a"] (paths (named-filters/narrow use-registry entries (steps) (steps (exclude "not-a")))))
+        "-x of a :use filter keeps what the whole run leaves out")
+(assert (deep= @["a"] (paths (named-filters/narrow use-registry entries (steps) (steps (exclude "chain")))))
+        "a :use filter can use another")
+(assert (deep= @["b"] (paths (named-filters/narrow use-registry entries (steps "chain") (steps)))))
+(assert (string/find "takes no arguments"
+                     (error-message
+                       (fn [] (named-filters/narrow use-registry entries (steps)
+                                                    [(named-filters/row-step "not-a:x")]))))
+        "a :use filter takes no arguments")
+
+(assert (string/find "unknown filter"
+                     (error-message (fn [] (named-filters/check-uses {"a" {:use ["nope"]}}))))
+        "a step must name a filter")
+(assert (string/find "command filter"
+                     (error-message (fn [] (named-filters/check-uses
+                                             {"a" {:use ["c"]} "c" {:sh "true"}}))))
+        "a step cannot name a checkout filter")
+(assert (string/find "in a cycle"
+                     (error-message (fn [] (named-filters/check-uses
+                                             {"a" {:use ["b"]} "b" {:use ["a"]}}))))
+        "filters cannot use each other")
+(assert (string/find "in a cycle"
+                     (error-message (fn [] (named-filters/check-uses {"a" {:use ["a"]}}))))
+        "a filter cannot use itself")
+
 (end-suite)

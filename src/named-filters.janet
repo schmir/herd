@@ -17,13 +17,13 @@
 
 (def- filter-keys
   "Keys a `:filters` entry may hold."
-  [:sh ;vcs-command-keys :janet :doc])
+  [:sh ;vcs-command-keys :janet :use :doc])
 
 (defn- validate-filter-entry
   ``Validate one `:filters` entry. It is a dictionary that says what it is:
   `{:sh command}`, `{:janet form}`, or a shell command for each VCS,
-  `{:sh-git command :sh-jj command}` with either key or both, exactly one
-  of them. A command is a non-empty string. The form is Janet code that the settings file holds as
+  `{:sh-git command :sh-jj command}` with either key or both, or
+  `{:use steps}`, exactly one of them. A command is a non-empty string. The form is Janet code that the settings file holds as
   data, such as `(fn [entry] ...)`, and not text. It can also hold `:doc`, the
   text that completions show for the filter. The text is one line, because
   completions give each filter one line.``
@@ -38,8 +38,14 @@
       (def by-vcs? (truthy? (some (fn [key] (has-key? entry key)) vcs-command-keys)))
       (unless (= 1 (+ (if (has-key? entry :sh) 1 0)
                       (if by-vcs? 1 0)
-                      (if (has-key? entry :janet) 1 0)))
-        (error (string where " needs exactly one of :sh, :janet, and :sh-git or :sh-jj")))
+                      (if (has-key? entry :janet) 1 0)
+                      (if (has-key? entry :use) 1 0)))
+        (error (string where " needs exactly one of :sh, :janet, :use, and :sh-git or :sh-jj")))
+      (when (has-key? entry :use)
+        (def steps (entry :use))
+        (unless (and (indexed? steps) (not (empty? steps))
+                     (all (fn [step] (and (string? step) (not (empty? step)))) steps))
+          (error (string where " needs a non-empty array of filter names in :use"))))
       (each key [:sh ;vcs-command-keys]
         (when (has-key? entry key)
           (def value (entry key))
@@ -56,7 +62,7 @@
                      (not (string/find "\n" doc-text)))
           (error (string where " needs a non-empty string of one line in :doc")))))
 
-    (error (string where " needs a dictionary with :sh, :sh-git, :sh-jj or :janet"))))
+    (error (string where " needs a dictionary with :sh, :sh-git, :sh-jj, :janet or :use"))))
 
 (defn- check-name
   "Raise unless `name` can name a filter."
@@ -150,7 +156,8 @@
   [registry name]
   (def entry (get registry name))
   (not (nil? (or (text-of-kind entry :janet)
-                 (text-of-kind entry :value)))))
+                 (text-of-kind entry :value)
+                 (text-of-kind entry :use)))))
 
 (defn checkout-filter-command
   ``The shell command the checkout filter `name` stands for, or nil. A filter
@@ -185,6 +192,8 @@
                (text-of-kind entry :sh)
                (text-of-kind entry :sh-jj)
                (text-of-kind entry :sh-git)
+               (when-let [steps (text-of-kind entry :use)]
+                 (string/join steps " "))
                (when-let [form (text-of-kind entry :janet)]
                  # One line, since completions give each filter one line.
                  (string/replace-all "\n" " " (string/format "%q" form)))
@@ -264,6 +273,35 @@
       (error (string where " names an unknown filter " (describe name)))))
   names)
 
+(defn- used-filters
+  "The names of the filters that the `:use` steps of the filter `name` name."
+  [registry name]
+  (map (fn [written]
+         (def made (row-step written))
+         (or (made :filter) (made :name)))
+       (or (text-of-kind (get registry name) :use) [])))
+
+(defn- check-no-cycle
+  "Raise when the filter `name` uses itself, directly or through others."
+  [registry name trail]
+  (when (index-of name trail)
+    (error (string "filters use each other in a cycle: "
+                   (string/join (map describe [;trail name]) " -> "))))
+  (each used (used-filters registry name)
+    (check-no-cycle registry used [;trail name])))
+
+(defn check-uses
+  ``Raise unless each `:use` filter in `registry` names only list filters
+  of `registry`, and none uses itself, directly or through others. A `:use`
+  filter is a list filter. Return `registry`.``
+  [registry]
+  (eachp [name entry] registry
+    (when-let [steps (text-of-kind entry :use)]
+      (require-list-filters registry steps (filter-where name))))
+  (each name (keys registry)
+    (check-no-cycle registry name @[]))
+  registry)
+
 (defn- janet-predicate
   ``The function of the filter `filter-name` in `registry`, for the filter
   `name` as written. A filter that the settings file defines has it already,
@@ -322,15 +360,27 @@
 (defn apply-filters
   ``Return the repository list `entries`, decoded JSON, narrowed by each
   filter step in `steps`, in order. A step with `:exclude?` keeps what its
-  filter leaves out. Naming none hands back `entries` untouched.``
+  filter leaves out. A filter with `:use` stands for a run of steps: it keeps
+  what they all keep, and takes no arguments. Naming no step hands back
+  `entries` untouched.``
   [entries steps registry]
   (var narrowed entries)
   (each step steps
     (def name (or (step :filter) (step :name)))
+    (def used (text-of-kind (get registry name) :use))
     (set narrowed
-         (apply-janet-filter narrowed (step :name)
-                             (janet-predicate registry name (step :name))
-                             (step :exclude?) (step :arguments))))
+         (if used
+           (do
+             (unless (empty? (get step :arguments []))
+               (error (string (filter-where (step :name)) " takes no arguments")))
+             (def kept (apply-filters narrowed (map row-step used) registry))
+             (if (step :exclude?)
+               (let [keep-set (tabseq [entry :in kept] entry true)]
+                 (filter (fn [entry] (not (get keep-set entry))) narrowed))
+               kept))
+           (apply-janet-filter narrowed (step :name)
+                               (janet-predicate registry name (step :name))
+                               (step :exclude?) (step :arguments)))))
   narrowed)
 
 (defn narrow
