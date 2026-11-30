@@ -69,6 +69,10 @@ not pass `herd run` through a shell, so shell syntax is not interpreted. For
 example, `herd run 'pwd && pwd'` tries to find a program with that name and
 fails; use `herd run sh -c 'pwd && pwd'` when shell syntax is needed.
 
+Scripts run directly need a shebang that names their interpreter. A script
+without one fails with command status 126. To run it, name its interpreter
+explicitly, for example `herd run sh ./script` for a shell script.
+
 ```text
 herd run [-C PATH] [-a] [-f NAME] [-x NAME] [--dirty | --clean]
          [--sample PERCENT] [--show-output WHEN]
