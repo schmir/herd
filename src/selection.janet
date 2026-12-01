@@ -103,36 +103,16 @@
 
     {:kind :none-beneath-path :at-path (options :at-path)}))
 
-(defn- state-steps
-  ``The checkout filter steps that `:requested-state` of `options` stands for:
-  none, or the step of the filter `dirty` or `clean`. The settings hold the
-  built-in ones, and a filter of that name in the settings of the user
-  replaces the built-in one, as it does for -f. Raise when the filter that
-  results is not a checkout filter, since --dirty or --clean would then
-  select everything.``
-  [options settings]
-  (if-let [state (options :requested-state)]
-    (do
-      (def steps
-        (checkout-steps
-          (resolve-filters [(named-filters/step (string state))] settings)))
-      (when (empty? steps)
-        (error (string "--" state " needs the checkout filter " state
-                       ", but a filter of that name narrows the lists")))
-      steps)
-    []))
-
-(defn- narrow-by-stages
-  ``Keep the `repositories` that pass the checkout filter steps `steps`, after
-  those of the `:requested-state` that `options` asks for. An interrupt ends
-  the selection there, since what it kept is only some of what it would have.
-  The commands run in `shell`. Return `{:repositories :interrupted?}`.``
-  [options repositories steps shell settings]
-  (def all-steps [;(state-steps options settings) ;steps])
-  (if (empty? all-steps)
+(defn- narrow-by-commands
+  ``Keep the `repositories` that pass the checkout filter steps `steps`. An
+  interrupt ends the selection there, since what it kept is only some of what
+  it would have. The commands run in `shell`. Return
+  `{:repositories :interrupted?}`.``
+  [options repositories steps shell]
+  (if (empty? steps)
     {:repositories repositories :interrupted? false}
     (try
-      (stages/filter-by-commands repositories all-steps (options :jobs) shell
+      (stages/filter-by-commands repositories steps (options :jobs) shell
                                  (options :at-path))
       ([err] (error {:stage-error err})))))
 
@@ -169,7 +149,7 @@
                      (sample/keep-sample located bounds)
                      located))
       (def commands (checkout-steps chosen))
-      (def narrowed (narrow-by-stages options sampled commands (get settings :shell) settings))
+      (def narrowed (narrow-by-commands options sampled commands (get settings :shell)))
       (def selected (narrowed :repositories))
       (if (narrowed :interrupted?)
         {:repositories [] :catalog catalog :chosen chosen :interrupted? true}
@@ -184,9 +164,8 @@
                      {:kind :emptied-by-sample
                       :of (length located)
                       :sample (options :sample)}
-                     {:kind :emptied-by-state
+                     {:kind :emptied-by-commands
                       :of (length sampled)
-                      :requested-state (options :requested-state)
                       :command-flags (distinct (map (fn [step] (if (step :exclude?) "-x" "-f"))
                                                     commands))}))}))))
 
@@ -202,8 +181,7 @@
   result holds the steps as resolve-filters returns them.
   `:sample`, a `[low high]` range of percentages, keeps only the repositories
   sample/sampled? picks.
-  `:requested-state`, :dirty or :clean, and
-  the commands then narrow the repositories further, with `:jobs` at a time,
+  The checkout filters then narrow the repositories further, with `:jobs` at a time,
   and `:interrupted?` in the result says a stage was interrupted, in which case
   no repositories are picked. `:catalog-only?` loads the catalog and runs no
   stage.``

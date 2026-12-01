@@ -14,13 +14,13 @@
   []
   (assert (deep= @["at" "all-anchors" "filter" "exclude" "help" "show-output" "jobs"] (names "clone")))
   (assert (deep= @["at" "all-anchors" "filter" "exclude" "help" "sample" "ok" "not-ok" "extra"
-                   "tree" "no-pager" "max-depth" "hidden" "follow-links" "dirty" "clean"]
+                   "tree" "no-pager" "max-depth" "hidden" "follow-links"]
                  (names "list")))
   (assert (deep= @["help"] (names "completions")))
   (assert (deep= @["help"] (names "self-update")))
   (assert (deep= @["help" "repositories" "no-pager"] (names "tree")))
   (assert (deep= @["at" "all-anchors" "filter" "exclude" "help" "sample" "show-output" "pager"
-                   "no-pager" "jobs" "limit" "dirty" "clean"]
+                   "no-pager" "jobs" "limit"]
                  (names "run")))
   (assert (deep= (names "run") (names "a-command-from-config"))
           "a command the configuration defines takes what run does"))

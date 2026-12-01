@@ -45,14 +45,6 @@
   {:name "no-pager" :short "P" :kind :flag
    :help "Print the tree without the pager."})
 
-(def- dirty
-  {:name "dirty" :kind :flag
-   :help "Select only repositories with uncommitted changes."})
-
-(def- clean
-  {:name "clean" :kind :flag
-   :help "Select only checked-out repositories without uncommitted changes."})
-
 (def- list-only
   [{:name "ok" :kind :flag
     :help "Print configured repositories that are on disk."}
@@ -94,8 +86,8 @@
   (def selecting [at all-anchors filter-option exclude-option help])
   (case command
     "clone" [;selecting show-output jobs]
-    "list" [;selecting sample ;list-only dirty clean]
+    "list" [;selecting sample ;list-only]
     "completions" [help]
     "self-update" [help]
     "tree" [help list-repositories tree-no-pager]
-    [;selecting sample show-output ;pager jobs limit dirty clean]))
+    [;selecting sample show-output ;pager jobs limit]))

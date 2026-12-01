@@ -55,7 +55,7 @@ arguments on as -f does. Only the second checkout has a file named "a b".
 
 
 list runs the filter commands :jobs at a time. With one, each holds a lock
-the other would fail to take if they overlapped. --dirty runs the same way.
+the other would fail to take if they overlapped. The filters dirty and clean run the same way.
 
   $ cp "$CONFIG/config.jdn" "$CONFIG/config.jdn.saved"
   $ echo '{:jobs 1}' >"$CONFIG/config.jdn"

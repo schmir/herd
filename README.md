@@ -416,12 +416,11 @@ a typo in it.
 
 Commands run after the selection, so the list filters among the `-f` values
 narrow the lists first, in the order written, and the commands then narrow
-what is left, along with `--dirty` and `--clean`. For the same reason only
-the command line can use one: a `:use-filters` in a row or in
-`:checkout-defaults` naming a checkout filter is an error, and so is
-`clone -f` with a command, as clone is what makes the checkouts a command
-would run in. `list` applies them to the configured repositories only, and
-leaves the extra ones it finds on disk alone.
+what is left. For the same reason only the command line can use one: a
+`:use-filters` in a row or in `:checkout-defaults` naming a checkout filter
+is an error, and so is `clone -f` with a command, as clone is what makes the
+checkouts a command would run in. `list` applies them to the configured
+repositories only, and leaves the extra ones it finds on disk alone.
 
 ### Custom commands
 
@@ -768,19 +767,16 @@ herd clone -a -C / -f active -f reviewed
 Use `-x NAME` (or `--exclude NAME`) to leave out the repositories that a
 named filter selects. It mixes with `-f` in the order given.
 
-`--dirty` and `--clean` narrow the selection by what is in each working
-copy, for `list`, `run`, `fetch`, `diff` and custom commands. A Git
-repository is dirty when `git status --porcelain` prints anything, so
-untracked files count; a jj repository is dirty when its working-copy commit
-is not empty. A repository that is not checked out is neither, and asking
-for both flags is a mistake. The flags stand for the built-in filters
-`dirty` and `clean`, so `-f dirty` and `-x dirty` work too. They apply on
-top of everything above, and `list` leaves the extra repositories it finds
-on disk alone:
+The built-in filters `dirty` and `clean` narrow the selection by what is in
+each working copy. A Git repository is dirty when `git status --porcelain`
+prints anything, so untracked files count; a jj repository is dirty when its
+working-copy commit is not empty. A repository that is not checked out is
+neither. They are checkout filters, so they apply on top of everything
+above, and `list` leaves the extra repositories it finds on disk alone:
 
 ```sh
-herd run --dirty git status --short
-herd list --clean
+herd run -f dirty git status --short
+herd list -f clean
 ```
 
 When nothing is selected, `herd` says whether a filter left nothing, no

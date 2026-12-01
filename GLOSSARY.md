@@ -25,9 +25,8 @@ Command config
 
 **State**: Whether a checkout has changes nobody has committed: `:dirty` or
 `:clean`. A repository with no checkout has neither. Selection narrows by it
-with `--dirty` and `--clean`, which stand for the built-in checkout filters
-`dirty` and `clean`. _Avoid_: Status (what is on disk at a repository's
-path: ok, missing or blocked)
+with the built-in checkout filters `dirty` and `clean`. _Avoid_: Status
+(what is on disk at a repository's path: ok, missing or blocked)
 
 **Checkout row**: One entry of `:checkouts` in `config.jdn`: it reads a
 repository list (`:list`) and places it under an anchor, with its own

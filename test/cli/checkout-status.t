@@ -59,9 +59,9 @@ A repository that Git cannot read is neither dirty nor clean.
   $ mkdir src/broken
   $ echo garbage >src/broken/.git
   $ echo '[{"path": "src/broken", "ssh_url": "u"}]' >"$CONFIG/repos.json"
-  $ herd list --dirty
-  No repository is left of the 1 selected by --dirty
-  $ herd list --clean
-  No repository is left of the 1 selected by --clean
+  $ herd list -f dirty
+  No repository is left of the 1 selected by -f
+  $ herd list -f clean
+  No repository is left of the 1 selected by -f
   $ herd list
   ok\t$ROOT/home/src/broken\tu (esc)

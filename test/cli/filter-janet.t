@@ -69,8 +69,8 @@ herd finds them by running the file, which needs no config.jdn.
   "helper" is neither a configured filter nor a command; configured filters are "clean", "dirty", "field", "path", "url", "vcs", "web"
   [1]
   $ herd completions filters
-  clean\tCheckouts without uncommitted changes, as --clean (esc)
-  dirty\tCheckouts with uncommitted changes, as --dirty (esc)
+  clean\tCheckouts without uncommitted changes (esc)
+  dirty\tCheckouts with uncommitted changes (esc)
   field\tRepositories with a field that matches the glob: field:KEY=GLOB (esc)
   path\tRepositories whose path matches the glob: path:team/* (esc)
   url\tRepositories with a clone URL that matches the glob: url:**github.com** (esc)
@@ -92,8 +92,8 @@ the data of config.jdn, and the filters of both files are known.
   > {:filters {"has-notes" {:sh "test -e NOTES" :doc "Has a NOTES file."}}}
   > JDN
   $ herd completions filters
-  clean\tCheckouts without uncommitted changes, as --clean (esc)
-  dirty\tCheckouts with uncommitted changes, as --dirty (esc)
+  clean\tCheckouts without uncommitted changes (esc)
+  dirty\tCheckouts with uncommitted changes (esc)
   field\tRepositories with a field that matches the glob: field:KEY=GLOB (esc)
   has-notes\tHas a NOTES file. (esc)
   path\tRepositories whose path matches the glob: path:team/* (esc)
@@ -114,8 +114,8 @@ them.
   > JANET
   $ rm "$CONFIG/config.jdn"
   $ herd completions filters
-  clean\tCheckouts without uncommitted changes, as --clean (esc)
-  dirty\tCheckouts with uncommitted changes, as --dirty (esc)
+  clean\tCheckouts without uncommitted changes (esc)
+  dirty\tCheckouts with uncommitted changes (esc)
   field\tRepositories with a field that matches the glob: field:KEY=GLOB (esc)
   has-marker\tHas NOTES. (esc)
   path\tRepositories whose path matches the glob: path:team/* (esc)
@@ -134,8 +134,8 @@ The data reaches configure, which can keep or replace what it holds.
   >        (merge (settings :filters) {"has-marker" {:sh "test -e MARKER"}})))
   > JANET
   $ herd completions filters
-  clean\tCheckouts without uncommitted changes, as --clean (esc)
-  dirty\tCheckouts with uncommitted changes, as --dirty (esc)
+  clean\tCheckouts without uncommitted changes (esc)
+  dirty\tCheckouts with uncommitted changes (esc)
   field\tRepositories with a field that matches the glob: field:KEY=GLOB (esc)
   has-marker\ttest -e MARKER (esc)
   has-notes\tHas a NOTES file. (esc)
@@ -184,8 +184,8 @@ A shell filter takes the arguments of -f NAME:ARG as $1, $2 and so on, and
   ok\t$ROOT/home/src/api\t$ROOT/origins/api (esc)
   ok\t$ROOT/home/src/web\t$ROOT/origins/web (esc)
   $ herd completions filters
-  clean\tCheckouts without uncommitted changes, as --clean (esc)
-  dirty\tCheckouts with uncommitted changes, as --dirty (esc)
+  clean\tCheckouts without uncommitted changes (esc)
+  dirty\tCheckouts with uncommitted changes (esc)
   field\tRepositories with a field that matches the glob: field:KEY=GLOB (esc)
   git?\tIs a Git checkout. (esc)
   has-file\tHas the file NAME. (esc)

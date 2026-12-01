@@ -12,7 +12,7 @@ A jj working copy is dirty when its commit is not empty.
   > JSON
 
   $ echo change >src/edited/file
-  $ herd list --dirty
+  $ herd list -f dirty
   ok\t$ROOT/home/src/edited\tunused (esc)
-  $ herd list --clean
+  $ herd list -f clean
   ok\t$ROOT/home/src/plain\tunused (esc)

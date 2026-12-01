@@ -421,33 +421,31 @@
   (map (fn [repository] (path/basename (repository :path)))
        (result :repositories)))
 
-(defn test-state-and-commands-narrow-the-selection
-  "The state and the checkout filters keep what they match, one stage after another."
+(defn test-checkout-filters-narrow-the-selection
+  "The checkout filters keep what they match, one after another."
   []
   (assert (deep= @["clean" "dirty"] (work-paths (work-select {}))))
-  (assert (deep= @["dirty"] (work-paths (work-select {:requested-state :dirty}))))
-  (assert (deep= @["clean"] (work-paths (work-select {:requested-state :clean}))))
+  (assert (deep= @["dirty"] (work-paths (work-select {:filter-values (steps "dirty")}))))
+  (assert (deep= @["clean"] (work-paths (work-select {:filter-values (steps "clean")}))))
   (assert (deep= @["dirty"]
                  (work-paths (work-select {:filter-values (steps "test -f marker")}))))
-  (assert (empty? (work-paths (work-select {:requested-state :clean
-                                            :filter-values (steps "test -f marker")})))
-          "the stages combine")
-  (assert (deep= {:kind :emptied-by-state :of 2 :requested-state :clean :command-flags @["-f"]}
-                 ((work-select {:requested-state :clean
-                                :filter-values (steps "test -f marker")}) :reason))
-          "what the stages emptied is named")
-  (assert (deep= {:kind :emptied-by-state :of 2 :requested-state nil :command-flags @["-f"]}
+  (assert (empty? (work-paths (work-select {:filter-values (steps "clean" "test -f marker")})))
+          "the filters combine")
+  (assert (deep= {:kind :emptied-by-commands :of 2 :command-flags @["-f"]}
+                 ((work-select {:filter-values (steps "clean" "test -f marker")}) :reason))
+          "what the filters emptied is named")
+  (assert (deep= {:kind :emptied-by-commands :of 2 :command-flags @["-f"]}
                  ((work-select {:filter-values (steps "false")}) :reason))
           "a command that matches nowhere is named")
   (assert (deep= @["clean"]
                  (work-paths (work-select {:filter-values (steps (exclude "test -f marker"))})))
           "an excluded command keeps where it fails")
-  (assert (deep= {:kind :emptied-by-state :of 2 :requested-state nil :command-flags @["-x"]}
+  (assert (deep= {:kind :emptied-by-commands :of 2 :command-flags @["-x"]}
                  ((work-select {:filter-values (steps (exclude "true"))}) :reason))
           "an excluded command that matches everywhere is named as -x")
   (def nowhere (path/join work-dir "nowhere"))
   (assert (deep= {:kind :none-beneath-path :at-path nowhere}
-                 ((work-select {:at-path nowhere :requested-state :dirty}) :reason))
+                 ((work-select {:at-path nowhere :filter-values (steps "dirty")}) :reason))
           "nothing was left for the stages to empty"))
 
 (defn test-an-interrupt-stops-the-selection
@@ -490,39 +488,12 @@
   (assert (string? bad-configuration) "a configuration error stays a string")
   (sh/rm broken))
 
-(defn test-state-flags-need-a-checkout-filter
-  "A list filter named dirty must not turn --dirty into no filter at all."
-  []
-  (def list-settings
-    (config/configured-repository-settings
-      {:checkouts [{:list "work.json" :anchor work-dir}]
-       :filters {"dirty" {:janet '(fn [entry] true)}}}))
-  (def options {:directory work-config-dir :at-path work-dir :jobs 1})
-  (def failure
-    (try (do (selection/select (merge options {:requested-state :dirty}) list-settings)
-           nil)
-      ([err] err)))
-  (assert (and (string? failure) (string/find "--dirty needs the checkout filter" failure))
-          "the list filter is refused")
-  (assert (= 1 (length ((selection/select (merge options {:requested-state :clean})
-                                          list-settings) :repositories)))
-          "the other flag is not affected")
-  (def own
-    (config/configured-repository-settings
-      {:checkouts [{:list "work.json" :anchor work-dir}]
-       :filters {"dirty" {:sh "test -f marker"}}}))
-  (assert (deep= @["dirty"]
-                 (map (fn [repository] (path/basename (repository :path)))
-                      ((selection/select (merge options {:requested-state :dirty}) own)
-                        :repositories)))
-          "a checkout filter of that name replaces the built-in one"))
-
 (defn test-catalog-only-picks-nothing
   "Asking for the catalog alone runs no stage, whatever the filters ask."
   []
   (def result
-    (work-select {:catalog-only? true :requested-state :dirty
-                  :filter-values (steps (string "kill -INT " (os/getpid)))}))
+    (work-select {:catalog-only? true
+                  :filter-values (steps "dirty" (string "kill -INT " (os/getpid)))}))
   (assert (not (result :interrupted?)) "no stage ran, or it would have interrupted")
   (assert (empty? (result :repositories)) "nothing is picked")
   (assert (nil? (result :reason)) "so there is nothing to explain")
@@ -532,8 +503,7 @@
           "the catalog is whole"))
 
 (test-catalog-only-picks-nothing)
-(test-state-flags-need-a-checkout-filter)
-(test-state-and-commands-narrow-the-selection)
+(test-checkout-filters-narrow-the-selection)
 (test-failing-stage-stops-the-selection)
 (test-an-interrupt-stops-the-selection)
 (test-nothing-configured)

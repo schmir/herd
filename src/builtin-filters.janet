@@ -24,12 +24,12 @@
   working copy alone, since it would then miss edits it has not yet
   snapshotted.``
   {"dirty"
-   {:doc "Checkouts with uncommitted changes, as --dirty"
+   {:doc "Checkouts with uncommitted changes"
     :sh-git `out=$(git status --porcelain) && test -n "$out"`
     :sh-jj `out=$(jj log -r @ --no-graph -T empty) && test "$out" = false`}
 
    "clean"
-   {:doc "Checkouts without uncommitted changes, as --clean"
+   {:doc "Checkouts without uncommitted changes"
     :sh-git `out=$(git status --porcelain) && test -z "$out"`
     :sh-jj `out=$(jj log -r @ --no-graph -T empty) && test "$out" = true`}
 

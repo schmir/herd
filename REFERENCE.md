@@ -38,7 +38,7 @@ The status is `ok`, `missing`, `blocked`, or `extra`.
 
 ```text
 herd list [-C PATH] [-a] [-f NAME] [-x NAME] [--sample PERCENT]
-           [--dirty | --clean] [--ok] [--not-ok] [--extra]
+           [--ok] [--not-ok] [--extra]
            [-t, --tree] [-P, --no-pager]
            [--max-depth N] [--hidden] [--follow-links]
 ```
@@ -74,7 +74,7 @@ without one fails with command status 126. To run it, name its interpreter
 explicitly, for example `herd run sh ./script` for a shell script.
 
 ```text
-herd run [-C PATH] [-a] [-f NAME] [-x NAME] [--dirty | --clean]
+herd run [-C PATH] [-a] [-f NAME] [-x NAME]
          [--sample PERCENT] [--show-output WHEN]
          [-j N] [-n N] [-p, --pager | -P, --no-pager]
          CMD [CMD-ARGS...]
@@ -207,15 +207,14 @@ The common selection options are:
 ```
 
 `-C`, `-a`, `-f`, and `-x` apply to `clone`, `list`, `run`, and custom
-commands. `--sample` and `--dirty`/`--clean` apply to `list`, `run`, and
-custom commands, but not `clone`. `--jobs` applies to `clone`, `run`, and
-custom commands, but not `list`.
+commands. `--sample` applies to `list`, `run`, and custom commands, but not
+`clone`. `--jobs` applies to `clone`, `run`, and custom commands, but not
+`list`.
 
 `--sample` accepts whole percentages from 1 to 100, or ranges with
 `0 <= LOW < HIGH <= 100`. Either range end may be empty, so `:50` means
 `0:50` and `50:` means `50:100`. The CRC-32 of each clone URL determines
 membership, so the same URL is selected consistently across machines.
-`--dirty` and `--clean` cannot be combined.
 
 Use `--sample` to run a command on a repeatable subset of the selected
 repositories, for example to test a change on part of a large catalog.
@@ -446,12 +445,11 @@ slashes, as in `url:**github.com/acme/*`.
 
 Two built-in checkout filters read the state of a checkout. `dirty` keeps
 the repositories that have changes nobody has committed, and `clean` keeps
-those that have none. `--dirty` and `--clean` stand for them. A Git
-repository is dirty when `git status --porcelain` prints anything, and a jj
-repository is dirty when its working-copy commit is not empty. A repository
-that is not checked out, or whose VCS fails, is neither. So `-f dirty` and
-`-f clean` leave it out, and `-x dirty` and `-x clean` keep it, unless it is
-not checked out.
+those that have none. A Git repository is dirty when
+`git status --porcelain` prints anything, and a jj repository is dirty when
+its working-copy commit is not empty. A repository that is not checked out,
+or whose VCS fails, is neither. So `-f dirty` and `-f clean` leave it out,
+and `-x dirty` and `-x clean` keep it, unless it is not checked out.
 
 A Janet file, `config.janet`, beside `config.jdn` can define list filters
 without an entry in `:filters`, with `define-filter`:

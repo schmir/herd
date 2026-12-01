@@ -167,21 +167,17 @@
 
 (defn- explain-empty
   ``Say why `reason` says a selection is empty. Unless the reason is that the
-  sample, the state or the shell commands emptied it, `quiet?` leaves it out: where the
+  sample or the shell commands emptied it, `quiet?` leaves it out: where the
   disk is searched as well, an empty selection would mislead, since the
   discovery can still turn up repositories.``
   [reason quiet?]
   # Since --at defaults to the current directory, standing in the wrong place
   # otherwise looks like a broken configuration.
   (case (get reason :kind)
-    :emptied-by-state
+    :emptied-by-commands
     (eprint "No repository is left of the " (reason :of)
             " selected by "
-            (string/join [;(if (reason :requested-state)
-                             [(string "--" (reason :requested-state))]
-                             [])
-                          ;(reason :command-flags)]
-                         " and "))
+            (string/join (reason :command-flags) " and "))
 
     :emptied-by-sample
     (eprint "No repository is left of the " (reason :of)
@@ -316,16 +312,6 @@
    :filter-values (filter-steps parsed)
    :sample (sample-from parsed)})
 
-(defn- state-from-flags
-  "The state --dirty or --clean asks for, or nil. Asking for both is a mistake."
-  [parsed]
-  (when (and (parsed "dirty") (parsed "clean"))
-    (eprint "usage error: --dirty and --clean exclude each other")
-    (os/exit 1))
-  (cond
-    (parsed "dirty") :dirty
-    (parsed "clean") :clean))
-
 (defn- paged-from-flags
   ``Whether --pager or --no-pager asks for the results to be paged, or
   `fallback` when neither does. Asking for both is a mistake.``
@@ -441,7 +427,6 @@
   (when (and (parsed "no-pager") (not (parsed "tree")))
     (eprint "usage error: --no-pager applies only with --tree")
     (os/exit 1))
-  (def requested-state (state-from-flags parsed))
   (def picked? (or (parsed "ok") (parsed "not-ok") (parsed "extra")))
   (def want-ok? (if picked? (parsed "ok") true))
   (def want-not-ok? (if picked? (parsed "not-ok") true))
@@ -458,8 +443,7 @@
   (def result
     (select-or-exit
       (merge (selection-options parsed)
-             {:requested-state requested-state
-              :jobs jobs
+             {:jobs jobs
               :catalog-only? (not show-configured?)})
       repository-settings
       :unconfigured-ok? discover?
@@ -500,7 +484,6 @@
   run is over, as long as they are colored for a terminal; otherwise they
   are printed as they arrive.``
   [command parsed &opt repository-settings pager paged?]
-  (def requested-state (state-from-flags parsed))
   (def paged? (paged-from-flags parsed paged?))
   (def show-output (show-output-from parsed))
   (def jobs (jobs-from parsed))
@@ -508,8 +491,7 @@
   (def repositories
     ((select-or-exit
        (merge (selection-options parsed)
-              {:requested-state requested-state
-               :jobs jobs})
+              {:jobs jobs})
        repository-settings)
       :repositories))
   # The results are what the commands produced, so they go to stdout, and

@@ -1,5 +1,5 @@
---dirty and --clean keep only the repositories whose working copy has
-changes, or has none.
+The filters dirty and clean keep only the repositories whose working copy
+has changes, or has none.
 
   $ . "$TESTDIR/setup.sh"
   $ two_repos
@@ -8,45 +8,39 @@ changes, or has none.
 
 Nothing has changed yet.
 
-  $ herd list --dirty
-  No repository is left of the 2 selected by --dirty
-  $ herd list --clean
+  $ herd list -f dirty
+  No repository is left of the 2 selected by -f
+  $ herd list -f clean
   ok\t$ROOT/home/src/api\t$ROOT/origins/api (esc)
   ok\t$ROOT/home/src/web\t$ROOT/origins/web (esc)
 
 A file nobody added counts as a change.
 
   $ echo change >src/api/notes
-  $ herd list --dirty
+  $ herd list -f dirty
   ok\t$ROOT/home/src/api\t$ROOT/origins/api (esc)
-  $ herd list --clean
+  $ herd list -f clean
   ok\t$ROOT/home/src/web\t$ROOT/origins/web (esc)
 
-The commands that act take the same flags.
+The commands that act take the same filters.
 
-  $ herd run --dirty --show-output always git status --short
+  $ herd run -f dirty --show-output always git status --short
   \xe2\x9c\x93 $ROOT/home/src/api (esc)
   | ?? notes
   1 succeeded, 0 failed, 0 skipped, 0 not checked out
-  $ herd diff --clean
+  $ herd diff -f clean
   1 succeeded, 0 failed, 0 skipped, 0 not checked out
 
 A repository that is not checked out is neither.
 
   $ rm -rf src/web
-  $ herd list --dirty --clean
-  usage error: --dirty and --clean exclude each other
-  [1]
-  $ herd list --clean
-  No repository is left of the 2 selected by --clean
-  $ herd list --dirty
-  ok\t$ROOT/home/src/api\t$ROOT/origins/api (esc)
-
---dirty and --clean stand for the built-in filters dirty and clean, which -f
-and -x take too.
-
+  $ herd list -f clean
+  No repository is left of the 2 selected by -f
   $ herd list -f dirty
   ok\t$ROOT/home/src/api\t$ROOT/origins/api (esc)
+
+-x leaves out what a filter keeps.
+
   $ herd list -x dirty
   No repository is left of the 2 selected by -x
   $ herd list -f clean
@@ -54,13 +48,14 @@ and -x take too.
   $ herd list -x clean
   ok\t$ROOT/home/src/api\t$ROOT/origins/api (esc)
 
-clone does not take them.
+clone takes only filters that narrow a list, and dirty is not one.
 
-  $ herd clone --dirty 2>&1 | head -1
-  usage error: unknown option dirty
+  $ herd clone -f dirty
+  usage error: clone can only use the list filters in :filters, and "dirty" is not one
+  [1]
 
 -f with a shell command keeps the repositories where it exits 0, run in each
-one. Several must all hold, and they combine with --dirty and --clean.
+one. Several must all hold, and they combine with dirty and clean.
 
   $ herd clone >/dev/null
   $ echo change >src/api/notes
@@ -69,8 +64,8 @@ one. Several must all hold, and they combine with --dirty and --clean.
   ok\t$ROOT/home/src/api\t$ROOT/origins/api (esc)
   $ herd list -f 'test -f marker' -f 'test ! -f notes'
   ok\t$ROOT/home/src/web\t$ROOT/origins/web (esc)
-  $ herd list -f 'test -f notes' --clean
-  No repository is left of the 2 selected by --clean and -f
+  $ herd list -f 'test -f notes' -f clean
+  No repository is left of the 2 selected by -f
   $ herd run -f 'test -f marker' --show-output always git rev-parse --abbrev-ref HEAD
   \xe2\x9c\x93 $ROOT/home/src/web (esc)
   | main
