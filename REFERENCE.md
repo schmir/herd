@@ -444,6 +444,15 @@ slashes, as in `url:**github.com/acme/*`.
 | `url:GLOB`       | have a `clone_url` or `ssh_url` that matches GLOB                       |
 | `field:KEY=GLOB` | have a field KEY, a string, number or boolean, that matches GLOB        |
 
+Two built-in checkout filters read the state of a checkout. `dirty` keeps
+the repositories that have changes nobody has committed, and `clean` keeps
+those that have none. `--dirty` and `--clean` stand for them. A Git
+repository is dirty when `git status --porcelain` prints anything, and a jj
+repository is dirty when its working-copy commit is not empty. A repository
+that is not checked out, or whose VCS fails, is neither. So `-f dirty` and
+`-f clean` leave it out, and `-x dirty` and `-x clean` keep it, unless it is
+not checked out.
+
 A Janet file, `config.janet`, beside `config.jdn` can define list filters
 without an entry in `:filters`, with `define-filter`:
 

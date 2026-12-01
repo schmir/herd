@@ -464,18 +464,18 @@
   (assert (not ((work-select {:filter-values (steps "true")}) :interrupted?))
           "a selection nobody interrupted says so"))
 
-(defn test-unreadable-repository-stops-the-selection
+(defn test-failing-stage-stops-the-selection
   "A failing stage raises something a caller can tell from a bad configuration."
   []
   (def broken (make-checkout "broken"))
-  (spit (path/join broken ".git" "HEAD") "garbage")
   (def broken-config-dir (path/join config-dir "broken-config"))
   (sh/create-dirs broken-config-dir)
   (spit (path/join broken-config-dir "work.json")
         "[{\"path\": \"broken\", \"ssh_url\": \"b\", \"vcs\": \"git\"}]")
   (def failure
     (try (do (selection/select {:directory broken-config-dir :at-path work-dir
-                                :requested-state :dirty :jobs 1}
+                                :filter-values (steps "no-such-command-here now")
+                                :jobs 1}
                                work-settings)
            nil)
       ([err] err)))
@@ -489,6 +489,33 @@
       ([err] err)))
   (assert (string? bad-configuration) "a configuration error stays a string")
   (sh/rm broken))
+
+(defn test-state-flags-need-a-checkout-filter
+  "A list filter named dirty must not turn --dirty into no filter at all."
+  []
+  (def list-settings
+    (config/configured-repository-settings
+      {:checkouts [{:list "work.json" :anchor work-dir}]
+       :filters {"dirty" {:janet '(fn [entry] true)}}}))
+  (def options {:directory work-config-dir :at-path work-dir :jobs 1})
+  (def failure
+    (try (do (selection/select (merge options {:requested-state :dirty}) list-settings)
+           nil)
+      ([err] err)))
+  (assert (and (string? failure) (string/find "--dirty needs the checkout filter" failure))
+          "the list filter is refused")
+  (assert (= 1 (length ((selection/select (merge options {:requested-state :clean})
+                                          list-settings) :repositories)))
+          "the other flag is not affected")
+  (def own
+    (config/configured-repository-settings
+      {:checkouts [{:list "work.json" :anchor work-dir}]
+       :filters {"dirty" {:sh "test -f marker"}}}))
+  (assert (deep= @["dirty"]
+                 (map (fn [repository] (path/basename (repository :path)))
+                      ((selection/select (merge options {:requested-state :dirty}) own)
+                        :repositories)))
+          "a checkout filter of that name replaces the built-in one"))
 
 (defn test-catalog-only-picks-nothing
   "Asking for the catalog alone runs no stage, whatever the filters ask."
@@ -505,8 +532,9 @@
           "the catalog is whole"))
 
 (test-catalog-only-picks-nothing)
+(test-state-flags-need-a-checkout-filter)
 (test-state-and-commands-narrow-the-selection)
-(test-unreadable-repository-stops-the-selection)
+(test-failing-stage-stops-the-selection)
 (test-an-interrupt-stops-the-selection)
 (test-nothing-configured)
 (test-no-configuration-directory)

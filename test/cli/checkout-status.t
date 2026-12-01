@@ -54,19 +54,14 @@ its submodules, nor into one of those.
   extra\t$ROOT/home/src/real\t (esc)
   extra\t$ROOT/home/src/worktree\t (esc)
 
-A repository that Git cannot read is no state at all. It stops the selection
-that needs it, and is named.
+A repository that Git cannot read is neither dirty nor clean.
 
   $ mkdir src/broken
   $ echo garbage >src/broken/.git
   $ echo '[{"path": "src/broken", "ssh_url": "u"}]' >"$CONFIG/repos.json"
   $ herd list --dirty
-  $ROOT/home/src/broken: git failed: fatal: invalid gitfile format: $ROOT/home/src/broken/.git
-  Selection error: cannot check 1 repositories
-  [1]
+  No repository is left of the 1 selected by --dirty
   $ herd list --clean
-  $ROOT/home/src/broken: git failed: fatal: invalid gitfile format: $ROOT/home/src/broken/.git
-  Selection error: cannot check 1 repositories
-  [1]
+  No repository is left of the 1 selected by --clean
   $ herd list
   ok\t$ROOT/home/src/broken\tu (esc)

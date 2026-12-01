@@ -20,6 +20,8 @@ gives them.
   >   done
   > done
   $ fish_offers 'herd list -f '
+  clean\tCheckouts without uncommitted changes, as --clean (esc)
+  dirty\tCheckouts with uncommitted changes, as --dirty (esc)
   field\tRepositories with a field that matches the glob: field:KEY=GLOB (esc)
   path\tRepositories whose path matches the glob: path:team/* (esc)
   tier1\t(fn [e] (= (e "tier") 1)) (esc)

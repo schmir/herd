@@ -1,18 +1,10 @@
-# The stages that narrow a selection by what a checkout holds: whether it has
-# changes nobody has committed, and whether the checkout filters' commands
-# succeed in it.
+# The stage that narrows a selection by what a checkout holds: whether the
+# commands of the checkout filters succeed in it.
 
 (import ./vcs)
 (import ./parallel)
 (import ./process)
 (import ./run)
-
-(defn repository-state
-  ``Say whether the repository has changes: :dirty or :clean, or nil when no
-  working copy is checked out at its path. Raise when the VCS cannot say.``
-  [repository]
-  (when-let [vcs-id (vcs/detect (repository :path))]
-    (vcs/state vcs-id (repository :path))))
 
 (defn keep-repositories
   ``Keep the `repositories` for which `keep?` answers true, in their order.
@@ -40,14 +32,6 @@
   {:repositories (filter (fn [repository] (get kept (repository :path)))
                          repositories)
    :interrupted? (result :interrupted?)})
-
-(defn filter-by-state
-  ``Keep the `repositories` whose state is `state`, :dirty or :clean. A
-  repository with no working copy is neither.``
-  [repositories state &opt jobs]
-  (keep-repositories repositories
-                     (fn [repository] (= state (repository-state repository)))
-                     jobs))
 
 (defn- command-status
   ``The exit status of the shell `command` run in the repository. Status 126

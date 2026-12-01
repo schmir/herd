@@ -28,5 +28,5 @@ What an option takes as its value is not read as an option.
   $ herd list -C -a
   No repository lists in $ROOT/home/.config/herd
   $ herd list -f -a
-  "-a" is neither a configured filter nor a command; configured filters are "field", "path", "url", "vcs"
+  "-a" is neither a configured filter nor a command; configured filters are "clean", "dirty", "field", "path", "url", "vcs"
   [1]

@@ -8,6 +8,12 @@
   built-in one.
 - A filter in `:filters` can now be `{:use STEPS}`, which defines it in
   terms of other list filters, as in `["path:**/frontends/**" "!vcs:jj"]`.
+- `--dirty` and `--clean` now stand for the new built-in checkout filters
+  `dirty` and `clean`, which `-f` and `-x` take too, as in `-x dirty`. A
+  repository whose VCS fails to report its state is neither dirty nor clean.
+  `--dirty`, `--clean`, `-f dirty` and `-f clean` now leave it out, and
+  `-x dirty` and `-x clean` keep it. Before, that stopped the selection with
+  an error.
 - Each command now runs in a session of its own. A command that opens the
   terminal itself, such as `sudo` or an old `ssh`, now fails at once instead
   of waiting for an answer behind the progress display. The first Ctrl-C

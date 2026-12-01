@@ -42,6 +42,18 @@ A repository that is not checked out is neither.
   $ herd list --dirty
   ok\t$ROOT/home/src/api\t$ROOT/origins/api (esc)
 
+--dirty and --clean stand for the built-in filters dirty and clean, which -f
+and -x take too.
+
+  $ herd list -f dirty
+  ok\t$ROOT/home/src/api\t$ROOT/origins/api (esc)
+  $ herd list -x dirty
+  No repository is left of the 2 selected by -x
+  $ herd list -f clean
+  No repository is left of the 2 selected by -f
+  $ herd list -x clean
+  ok\t$ROOT/home/src/api\t$ROOT/origins/api (esc)
+
 clone does not take them.
 
   $ herd clone --dirty 2>&1 | head -1
@@ -73,7 +85,7 @@ A single word that is no program is most likely a mistyped filter name, and
 is said so before anything runs.
 
   $ herd run -f no-such-command-here true
-  "no-such-command-here" is neither a configured filter nor a command; configured filters are "field", "path", "url", "vcs"
+  "no-such-command-here" is neither a configured filter nor a command; configured filters are "clean", "dirty", "field", "path", "url", "vcs"
   [1]
 
 A command the shell cannot run is a mistake, not a repository that does not
@@ -112,7 +124,7 @@ name. A name that no filter defines is still a command of its own.
 A word that is neither says which filters there are.
 
   $ herd list -f has-nots
-  "has-nots" is neither a configured filter nor a command; configured filters are "field", "has-notes", "no-notes", "path", "url", "vcs"
+  "has-nots" is neither a configured filter nor a command; configured filters are "clean", "dirty", "field", "has-notes", "no-notes", "path", "url", "vcs"
   [1]
 
 clone cannot run commands in checkouts that are not there yet, so it only
@@ -131,7 +143,7 @@ on PATH that nobody may execute is not one.
   $ rm -f "$CONFIG/config.jdn"
   $ printf '#!/bin/sh\n' >"$ROOT/bin/not-executable"
   $ herd list -f not-executable
-  "not-executable" is neither a configured filter nor a command; configured filters are "field", "path", "url", "vcs"
+  "not-executable" is neither a configured filter nor a command; configured filters are "clean", "dirty", "field", "path", "url", "vcs"
   [1]
   $ chmod +x "$ROOT/bin/not-executable"
   $ herd list -f not-executable

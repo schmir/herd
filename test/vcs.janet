@@ -55,29 +55,6 @@
   (assert (nil? (vcs/detect (directory "plain"))) "no marker, no VCS")
   (assert (nil? (vcs/detect (path/join root "absent"))) "nor does nothing at all"))
 
-(defn test-state-command
-  "The command asking for the state is built for each VCS."
-  []
-  (assert (= ["git" "-C" "/r" "status" "--porcelain"]
-             (vcs/state-command :vcs/git "/r")))
-  (assert (= ["jj" "-R" "/r" "log" "-r" "@" "--no-graph" "-T" "empty"]
-             (vcs/state-command :vcs/jj "/r"))
-          "jj is not told to leave the working copy alone, so it sees every edit"))
-
-(defn test-parse-state
-  "What a state command printed says whether the working copy has changes."
-  []
-  (assert (= :clean (vcs/parse-state :vcs/git "")) "git prints nothing when clean")
-  (assert (= :clean (vcs/parse-state :vcs/git "\n")))
-  (assert (= :dirty (vcs/parse-state :vcs/git " M notes\n")))
-  (assert (= :clean (vcs/parse-state :vcs/jj "true\n"))
-          "the working-copy commit is empty exactly when there is nothing to commit")
-  (assert (= :dirty (vcs/parse-state :vcs/jj "false")))
-  (def message
-    (try (do (vcs/parse-state :vcs/jj "maybe") nil) ([err] (string err))))
-  (assert (and message (string/find "unexpected output from jj" message))
-          "anything else jj says is refused, not guessed at"))
-
 (defn test-remote-command
   "The command asking for the origin is built for each VCS."
   []
@@ -117,8 +94,6 @@
   (assert (= :command-jj (vcs/command-key :vcs/jj))))
 
 (test-names-and-spellings)
-(test-state-command)
-(test-parse-state)
 (test-remote-command)
 (test-parse-remote)
 (test-clone-command)

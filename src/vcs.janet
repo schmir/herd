@@ -76,29 +76,6 @@
     :vcs/jj :sh-jj
     (unsupported id)))
 
-(defn state-command
-  "The command that reports whether the working copy at `path` has changes."
-  [id path]
-  (case id
-    :vcs/git ["git" "-C" path "status" "--porcelain"]
-    # jj is not told to leave the working copy alone, since it would then miss
-    # edits it has not yet snapshotted.
-    :vcs/jj ["jj" "-R" path "log" "-r" "@" "--no-graph" "-T" "empty"]
-    (unsupported id)))
-
-(defn parse-state
-  "Say :dirty or :clean from `output` of the state command. Raise when it makes no sense."
-  [id output]
-  (def text (string/trim (string output)))
-  (case id
-    :vcs/git (if (empty? text) :clean :dirty)
-    # The working-copy commit is empty exactly when there is nothing to commit.
-    :vcs/jj (case text
-              "true" :clean
-              "false" :dirty
-              (error (string "unexpected output from jj: " (describe text))))
-    (unsupported id)))
-
 (defn remote-command
   "The command that lists the remotes of the repository at `path`."
   [id path]
@@ -132,19 +109,6 @@
     :vcs/git [executable "clone" "--" url path]
     :vcs/jj [executable "git" "clone" "--colocate" "--" url path]
     (unsupported id)))
-
-(defn state
-  ``Say whether the working copy at `path`, a repository using the VCS `id`,
-  has changes: :dirty or :clean. Raise when the VCS cannot say.``
-  [id path]
-  (def [program & args] (state-command id path))
-  (def executable (process/find-executable program))
-  (unless executable
-    (error (string "cannot find " program " to read the state")))
-  (def result (process/capture [executable ;args]))
-  (unless (zero? (result :status))
-    (error (string program " failed: " (string/trim (string (result :err))))))
-  (parse-state id (result :out)))
 
 (defn remote-url
   ``The URL of the origin of the repository at `path`, which uses the VCS `id`,

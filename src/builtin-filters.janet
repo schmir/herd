@@ -15,10 +15,25 @@
     [(string/slice text 0 at) (string/slice text (+ at 1))]))
 
 (def registry
-  ``The built-in filters, as registry entries. Each is a list filter, with its
-  function in `:value`. A filter of the same name in the settings of the user
-  replaces the built-in one.``
-  {"vcs"
+  ``The built-in filters, as registry entries. A list filter has its function
+  in `:value`. A checkout filter has a shell command for each VCS. A filter of
+  the same name in the settings of the user replaces the built-in one.
+
+  A checkout filter does not match when its VCS fails, since it cannot say
+  that the checkout has or has not changes. jj is not told to leave the
+  working copy alone, since it would then miss edits it has not yet
+  snapshotted.``
+  {"dirty"
+   {:doc "Checkouts with uncommitted changes, as --dirty"
+    :sh-git `out=$(git status --porcelain) && test -n "$out"`
+    :sh-jj `out=$(jj log -r @ --no-graph -T empty) && test "$out" = false`}
+
+   "clean"
+   {:doc "Checkouts without uncommitted changes, as --clean"
+    :sh-git `out=$(git status --porcelain) && test -z "$out"`
+    :sh-jj `out=$(jj log -r @ --no-graph -T empty) && test "$out" = true`}
+
+   "vcs"
    {:doc "Repositories that use the VCS NAME: vcs:git or vcs:jj"
     :value (fn [entry name]
              (def own (get entry "vcs"))

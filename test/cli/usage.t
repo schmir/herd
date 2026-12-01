@@ -253,6 +253,8 @@ the filters it can use, and a command that takes no filter lists none.
   $ for command in list run mark; do herd $command --help | sed -n '/Filters:/,$p'; done
    Filters:
     active
+    clean       Checkouts without uncommitted changes, as --clean
+    dirty       Checkouts with uncommitted changes, as --dirty
     field       Repositories with a field that matches the glob: field:KEY=GLOB
     has-readme  Has a README.md.
     path        Repositories whose path matches the glob: path:team/*
@@ -262,6 +264,8 @@ the filters it can use, and a command that takes no filter lists none.
   
    Filters:
     active
+    clean       Checkouts without uncommitted changes, as --clean
+    dirty       Checkouts with uncommitted changes, as --dirty
     field       Repositories with a field that matches the glob: field:KEY=GLOB
     has-readme  Has a README.md.
     path        Repositories whose path matches the glob: path:team/*
@@ -271,6 +275,8 @@ the filters it can use, and a command that takes no filter lists none.
   
    Filters:
     active
+    clean       Checkouts without uncommitted changes, as --clean
+    dirty       Checkouts with uncommitted changes, as --dirty
     field       Repositories with a field that matches the glob: field:KEY=GLOB
     has-readme  Has a README.md.
     path        Repositories whose path matches the glob: path:team/*

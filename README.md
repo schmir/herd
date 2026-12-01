@@ -773,8 +773,10 @@ copy, for `list`, `run`, `fetch`, `diff` and custom commands. A Git
 repository is dirty when `git status --porcelain` prints anything, so
 untracked files count; a jj repository is dirty when its working-copy commit
 is not empty. A repository that is not checked out is neither, and asking
-for both flags is a mistake. They apply on top of everything above, and
-`list` leaves the extra repositories it finds on disk alone:
+for both flags is a mistake. The flags stand for the built-in filters
+`dirty` and `clean`, so `-f dirty` and `-x dirty` work too. They apply on
+top of everything above, and `list` leaves the extra repositories it finds
+on disk alone:
 
 ```sh
 herd run --dirty git status --short

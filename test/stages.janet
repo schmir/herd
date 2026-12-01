@@ -1,7 +1,8 @@
-# Tests for the stages that narrow a selection by the checkouts' contents.
+# Tests for the stage that narrows a selection by the checkouts' contents.
 (use spork/test)
 (import spork/path)
 (import spork/sh)
+(import ../src/builtin-filters)
 (import ../src/stages)
 
 (start-suite "stages")
@@ -40,52 +41,32 @@
   (git path "commit" "-q" "--allow-empty" "-m" "init")
   {:path path})
 
-(defn test-repository-state
-  "A repository is clean, or dirty with a modified or an untracked file."
+(defn test-state-filters
+  "The built-in filters dirty and clean match a checkout by its changes."
   []
-  (def repository (make-repository "one"))
-  (assert (= :clean (stages/repository-state repository)) "a new repository is clean")
+  (def repository (make-repository "state"))
+  (def {"dirty" dirty "clean" clean} builtin-filters/registry)
+  (def dirty-command {:sh-git (dirty :sh-git) :sh-jj (dirty :sh-jj)})
+  (def clean-command {:sh-git (clean :sh-git) :sh-jj (clean :sh-jj)})
+  (assert (stages/command-matches? repository clean-command) "a new repository is clean")
+  (assert (not (stages/command-matches? repository dirty-command)))
   (spit (path/join (repository :path) "notes") "text")
-  (assert (= :dirty (stages/repository-state repository)) "an untracked file is a change")
+  (assert (stages/command-matches? repository dirty-command) "an untracked file is a change")
+  (assert (not (stages/command-matches? repository clean-command)))
   (git (repository :path) "add" "notes")
   (git (repository :path) "commit" "-q" "-m" "notes")
-  (assert (= :clean (stages/repository-state repository)) "committing cleans it")
+  (assert (stages/command-matches? repository clean-command) "committing cleans it")
   (spit (path/join (repository :path) "notes") "changed")
-  (assert (= :dirty (stages/repository-state repository)) "a modified file is a change"))
-
-(defn test-no-working-copy-has-no-state
-  "A path with nothing to ask has no state."
-  []
-  (assert (nil? (stages/repository-state {:path (path/join dir "absent")}))
-          "a missing path has none")
-  (sh/create-dirs (path/join dir "empty"))
-  (assert (nil? (stages/repository-state {:path (path/join dir "empty")}))
-          "an empty directory has none"))
-
-(defn test-filter-by-state
-  "Repositories are kept in their order, and only those in the given state."
-  []
-  (def repositories (map make-repository ["a" "b" "c" "d"]))
-  (spit (path/join ((repositories 1) :path) "x") "x")
-  (spit (path/join ((repositories 3) :path) "x") "x")
+  (assert (stages/command-matches? repository dirty-command) "a modified file is a change")
   (def missing {:path (path/join dir "absent")})
-  (def all [;repositories missing])
-  (assert (deep= (map (fn [r] (r :path)) [(repositories 1) (repositories 3)])
-                 (map (fn [r] (r :path)) ((stages/filter-by-state all :dirty) :repositories)))
-          "dirty keeps the changed ones in order")
-  (assert (deep= (map (fn [r] (r :path)) [(repositories 0) (repositories 2)])
-                 (map (fn [r] (r :path)) ((stages/filter-by-state all :clean) :repositories)))
-          "clean keeps the unchanged ones, and not the missing one")
-  (assert (not ((stages/filter-by-state all :clean) :interrupted?))
-          "a run nobody interrupted says so"))
-
-(defn test-filter-by-state-raises-when-unreadable
-  "A repository whose state cannot be read stops the selection."
-  []
+  (assert (not (stages/command-matches? missing dirty-command)) "a missing path is neither")
+  (assert (not (stages/command-matches? missing clean-command)))
   (def broken (make-repository "broken"))
   (spit (path/join (broken :path) ".git" "HEAD") "garbage")
-  (assert (try (do (stages/filter-by-state [broken] :dirty) false) ([_] true))
-          "an unreadable repository raises"))
+  (assert (not (stages/command-matches? broken dirty-command))
+          "an unreadable repository is not dirty")
+  (assert (not (stages/command-matches? broken clean-command))
+          "an unreadable repository is not clean either"))
 
 (defn test-command-matches
   "A command matches by its exit status, run inside the repository."
@@ -173,10 +154,7 @@
 (test-command-matches)
 (test-command-sees-the-command-environment)
 (test-filter-by-commands)
-(test-repository-state)
-(test-no-working-copy-has-no-state)
-(test-filter-by-state)
-(test-filter-by-state-raises-when-unreadable)
+(test-state-filters)
 
 (sh/rm dir)
 (end-suite)
