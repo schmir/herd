@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.7.0 - 2026-12-01
 
 - herd now has built-in list filters: `vcs:NAME`, `path:GLOB`, `url:GLOB`
   and `field:KEY=GLOB`. A GLOB uses `*` and `?`, which do not match `/`, and
@@ -8,7 +8,6 @@
   built-in one.
 - A filter in `:filters` can now be `{:use STEPS}`, which defines it in
   terms of other list filters, as in `["path:**/frontends/**" "!vcs:jj"]`.
-
 - Each command now runs in a session of its own. A command that opens the
   terminal itself, such as `sudo` or an old `ssh`, now fails at once instead
   of waiting for an answer behind the progress display. The first Ctrl-C
