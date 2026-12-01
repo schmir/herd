@@ -1,6 +1,8 @@
 # The filters that herd has without any settings.
 
+(import ./checkout)
 (import ./glob)
+(import ./sample)
 
 (defn- scalar-text
   "The text of the scalar `value`, or nil when it is not a string, number or boolean."
@@ -50,6 +52,14 @@
                               (def url (get entry key))
                               (and (string? url) (glob/match? pattern url)))
                             ["clone_url" "ssh_url"])))}
+
+   "sample"
+   {:doc "A stable share by clone URL hash: sample:PERCENT or sample:LOW:HIGH"
+    :value (fn [entry text]
+             (def range (try (sample/parse text)
+                          ([err] (error (string "invalid sample " (describe text) ": " err)))))
+             (def url (get entry (checkout/url-key entry)))
+             (and (string? url) (sample/sampled? url range)))}
 
    "field"
    {:doc "Repositories with a field that matches the glob: field:KEY=GLOB"

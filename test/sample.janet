@@ -4,11 +4,6 @@
 
 (start-suite "sample")
 
-(defn- repository
-  "A repository entry cloned from `url`, placed at `path`."
-  [url &opt path]
-  {:path (or path "/unused") :clone-url url})
-
 (defn test-crc32-matches-zlib
   "The checksum is the CRC-32 zlib computes, so any tool can say what is picked."
   []
@@ -31,65 +26,49 @@
     (assert-error (string (describe text) " is not a sample")
                   (sample/parse text))))
 
-(defn test-format-writes-what-parse-reads
-  "A sample is written as briefly as parse reads it back."
-  []
-  (assert (= "10" (sample/format [0 10])))
-  (assert (= "10:20" (sample/format [10 20])))
-  (assert (= "90:" (sample/format [90 100])))
-  (each text ["10" "10:20" "90:" "100"]
-    (assert (= text (sample/format (sample/parse text))))))
-
 (def urls (map |(string "https://example.com/repo-" $ ".git") (range 1000)))
-(def repositories (map repository urls))
+
+(defn- keep-sample
+  "The `urls` in the sample `range`, in their order."
+  [range]
+  (filter (fn [url] (sample/sampled? url range)) urls))
 
 (defn test-a-sample-keeps-about-its-share
   "A sample keeps about the share it names, in the order given."
   []
-  (def kept (sample/keep-sample repositories [0 25]))
+  (def kept (keep-sample [0 25]))
   (assert (< 200 (length kept) 300) "about a quarter is kept")
-  (assert (deep= kept (filter (fn [repository] (index-of repository kept))
-                              repositories))
+  (assert (deep= kept (filter (fn [url] (index-of url kept)) urls))
           "the order is kept")
-  (assert (< 200 (length (sample/keep-sample repositories [50 75])) 300)
+  (assert (< 200 (length (keep-sample [50 75])) 300)
           "a range keeps about its width")
-  (assert (= 1000 (length (sample/keep-sample repositories [0 100])))
+  (assert (= 1000 (length (keep-sample [0 100])))
           "100 percent keeps every repository"))
 
 (defn test-samples-nest
   "Whatever a smaller sample picks, a larger one picks too."
   []
-  (def small (sample/keep-sample repositories [0 10]))
-  (def large (sample/keep-sample repositories [0 20]))
+  (def small (keep-sample [0 10]))
+  (def large (keep-sample [0 20]))
   (assert (< (length small) (length large)))
-  (assert (all (fn [repository] (index-of repository large)) small)
+  (assert (all (fn [url] (index-of url large)) small)
           "the 10 percent sample is part of the 20 percent one"))
 
 (defn test-adjacent-ranges-split-a-sample
   "Ranges that meet share no repository and together make up the range they span."
   []
-  (def lower (sample/keep-sample repositories [0 10]))
-  (def upper (sample/keep-sample repositories [10 20]))
-  (assert (not (some (fn [repository] (index-of repository upper)) lower))
+  (def lower (keep-sample [0 10]))
+  (def upper (keep-sample [10 20]))
+  (assert (not (some (fn [url] (index-of url upper)) lower))
           "0..10 and 10..20 pick different repositories")
-  (assert (= (length (sample/keep-sample repositories [0 20]))
+  (assert (= (length (keep-sample [0 20]))
              (+ (length lower) (length upper)))
           "together they pick what 0..20 does"))
 
-(defn test-the-url-decides
-  "The clone URL decides, wherever the repository is placed."
-  []
-  (each url (take 50 urls)
-    (assert (= (sample/sampled? (repository url "/one/place") [0 30])
-               (sample/sampled? (repository url "/another/place") [0 30]))
-            (string url " is picked the same under every path"))))
-
 (test-crc32-matches-zlib)
 (test-parse-reads-a-percentage-or-a-range)
-(test-format-writes-what-parse-reads)
 (test-a-sample-keeps-about-its-share)
 (test-samples-nest)
 (test-adjacent-ranges-split-a-sample)
-(test-the-url-decides)
 
 (end-suite)

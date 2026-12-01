@@ -12,7 +12,7 @@
 (defn test-each-command-declares-its-options
   "A command's options come in the order its help and its scripts list them."
   []
-  (assert (deep= @["at" "all-anchors" "filter" "exclude" "help" "show-output" "jobs"] (names "clone")))
+  (assert (deep= @["at" "all-anchors" "filter" "exclude" "help" "sample" "show-output" "jobs"] (names "clone")))
   (assert (deep= @["at" "all-anchors" "filter" "exclude" "help" "sample" "ok" "not-ok" "extra"
                    "tree" "no-pager" "max-depth" "hidden" "follow-links"]
                  (names "list")))

@@ -76,7 +76,7 @@ It combines with --limit.
   Stopped after 1 of 3 repositories
   1 succeeded, 0 failed, 0 skipped, 0 not checked out
 
-A custom command takes it too, and clone does not.
+A custom command takes it too.
 
   $ cat >"$CONFIG/config.jdn" <<'EOF'
   > {:commands {"where" {:command "pwd" :description "Say where." :show-output "always"}}}
@@ -90,14 +90,27 @@ A custom command takes it too, and clone does not.
   2 succeeded, 0 failed, 0 skipped, 0 not checked out
   $ rm "$CONFIG/config.jdn"
   $ herd clone --sample 10 2>&1 | head -1
-  usage error: unknown option sample
+  0 cloned, 3 already checked out, 0 blocked, 0 failed
+
+--sample stands for the list filter sample, which -f and -x take too.
+
+  $ herd list -f sample:0:10 | cut -f3
+  https://example.com/beta.git
+  https://example.com/delta.git
+  https://example.com/epsilon.git
+  $ herd list -x sample:10 | cut -f3
+  https://example.com/alpha.git
+  https://example.com/gamma.git
+  https://example.com/zeta.git
+  $ herd clone -f sample:10 2>&1 | head -1
+  0 cloned, 3 already checked out, 0 blocked, 0 failed
 
 A sample that picks nothing says so.
 
   $ herd list --sample 70:
-  No repository is left of the 6 selected by --sample 70:
+  No configured repository is left by filter "sample:70:100"
   $ herd run --sample 70: true
-  No repository is left of the 6 selected by --sample 70:
+  No configured repository is left by filter "sample:70:100"
   0 succeeded, 0 failed, 0 skipped, 0 not checked out
 
 Only whole percentages are read, so a slip such as 0.100 for 0:100 is a

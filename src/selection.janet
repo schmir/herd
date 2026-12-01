@@ -4,7 +4,6 @@
 (import ./named-filters)
 (import ./location)
 (import ./process)
-(import ./sample)
 (import ./stages)
 
 (defn- bare-word?
@@ -143,13 +142,8 @@
                      (location/containing-anchors (options :at-path) repositories)))
       (def located (location/locate-repositories-under-anchors
                      (options :at-path) repositories anchors))
-      # Sampling costs a checksum, so it comes before the stages, which look
-      # into the checkouts.
-      (def sampled (if-let [bounds (options :sample)]
-                     (sample/keep-sample located bounds)
-                     located))
       (def commands (checkout-steps chosen))
-      (def narrowed (narrow-by-commands options sampled commands (get settings :shell)))
+      (def narrowed (narrow-by-commands options located commands (get settings :shell)))
       (def selected (narrowed :repositories))
       (if (narrowed :interrupted?)
         {:repositories [] :catalog catalog :chosen chosen :interrupted? true}
@@ -160,12 +154,8 @@
                    (cond
                      (empty? located)
                      (why-empty options list-filters settings repositories anchors)
-                     (empty? sampled)
-                     {:kind :emptied-by-sample
-                      :of (length located)
-                      :sample (options :sample)}
                      {:kind :emptied-by-commands
-                      :of (length sampled)
+                      :of (length located)
                       :command-flags (distinct (map (fn [step] (if (step :exclude?) "-x" "-f"))
                                                     commands))}))}))))
 
@@ -179,8 +169,6 @@
   -f and -x, in the order given. A list filter narrows every repository
   list, and the rest are checkout filters or commands. `:chosen` of the
   result holds the steps as resolve-filters returns them.
-  `:sample`, a `[low high]` range of percentages, keeps only the repositories
-  sample/sampled? picks.
   The checkout filters then narrow the repositories further, with `:jobs` at a time,
   and `:interrupted?` in the result says a stage was interrupted, in which case
   no repositories are picked. `:catalog-only?` loads the catalog and runs no

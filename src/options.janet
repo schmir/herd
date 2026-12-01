@@ -85,7 +85,7 @@
   [command]
   (def selecting [at all-anchors filter-option exclude-option help])
   (case command
-    "clone" [;selecting show-output jobs]
+    "clone" [;selecting sample show-output jobs]
     "list" [;selecting sample ;list-only]
     "completions" [help]
     "self-update" [help]

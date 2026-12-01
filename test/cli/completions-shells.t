@@ -66,6 +66,7 @@ after -C, and files after -c. A number has nothing to offer.
   has-readme
   has-tests
   path
+  sample
   tier1
   tier2
   url

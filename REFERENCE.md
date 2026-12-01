@@ -25,7 +25,8 @@ are reported as `already checked out`; a non-empty path that is not a Git or
 jj repository is `blocked`.
 
 ```text
-herd clone [-C PATH] [-a] [-f NAME] [-x NAME] [--show-output WHEN] [-j N]
+herd clone [-C PATH] [-a] [-f NAME] [-x NAME] [--sample PERCENT]
+           [--show-output WHEN] [-j N]
 ```
 
 `--show-output` is `never`, `on-failure` (the default), `on-success`, or
@@ -207,14 +208,15 @@ The common selection options are:
 ```
 
 `-C`, `-a`, `-f`, and `-x` apply to `clone`, `list`, `run`, and custom
-commands. `--sample` applies to `list`, `run`, and custom commands, but not
-`clone`. `--jobs` applies to `clone`, `run`, and custom commands, but not
-`list`.
+commands. `--sample` applies to `clone`, `list`, `run`, and custom commands.
+`--jobs` applies to `clone`, `run`, and custom commands, but not `list`.
 
 `--sample` accepts whole percentages from 1 to 100, or ranges with
 `0 <= LOW < HIGH <= 100`. Either range end may be empty, so `:50` means
 `0:50` and `50:` means `50:100`. The CRC-32 of each clone URL determines
 membership, so the same URL is selected consistently across machines.
+`--sample RANGE` stands for the list filter `sample:LOW:HIGH`, which `-f`
+and `-x` take too.
 
 Use `--sample` to run a command on a repeatable subset of the selected
 repositories, for example to test a change on part of a large catalog.
@@ -442,6 +444,7 @@ slashes, as in `url:**github.com/acme/*`.
 | `path:GLOB`      | have a `path` that matches GLOB, as in `path:team/*`                    |
 | `url:GLOB`       | have a `clone_url` or `ssh_url` that matches GLOB                       |
 | `field:KEY=GLOB` | have a field KEY, a string, number or boolean, that matches GLOB        |
+| `sample:RANGE`   | have a clone URL in a stable share of the URLs, as in `sample:10:20`    |
 
 Two built-in checkout filters read the state of a checkout. `dirty` keeps
 the repositories that have changes nobody has committed, and `clean` keeps

@@ -40,27 +40,13 @@
                    "or LOW:HIGH with 0 <= LOW < HIGH <= 100")))
   [low high])
 
-(defn format
-  "Write the sample `[low high]` the way parse reads it, as briefly as it can be."
-  [[low high]]
-  (cond
-    (zero? low) (string high)
-    (= 100 high) (string low ":")
-    (string low ":" high)))
-
 (defn sampled?
-  ``Whether the repository is in the sample `[low high]`: whether the CRC-32
-  of its clone URL lies from `low` percent up to, but not including, `high`
-  percent of the values a CRC-32 can take. The URL is the same wherever the
-  repository is placed, so every machine picks the same repositories, a
-  sample from 0 is part of every larger one from 0, and adjacent ranges do
-  not overlap.``
-  [repository [low high]]
-  (def checksum (crc32 (repository :clone-url)))
+  ``Whether the clone URL `url` is in the sample `[low high]`: whether its
+  CRC-32 lies from `low` percent up to, but not including, `high` percent of
+  the values a CRC-32 can take. The URL is the same wherever the repository
+  is placed, so every machine picks the same repositories, a sample from 0 is
+  part of every larger one from 0, and adjacent ranges do not overlap.``
+  [url [low high]]
+  (def checksum (crc32 url))
   (and (<= (* low 0.01 crc-range) checksum)
        (< checksum (* high 0.01 crc-range))))
-
-(defn keep-sample
-  "Keep the `repositories` in the sample `[low high]`, in their order."
-  [repositories sample]
-  (filter (fn [repository] (sampled? repository sample)) repositories))

@@ -14,6 +14,11 @@
   its state is neither dirty nor clean. `-f dirty` and `-f clean` leave it
   out, and `-x dirty` and `-x clean` keep it. Before, that stopped the
   selection with an error.
+- `--sample` now stands for the new built-in list filter `sample:LOW:HIGH`,
+  which `-f` and `-x` take too, as in `-f sample:10:20` or `-x sample:10`.
+  The same repositories are picked. `clone` takes `--sample` too, which it
+  did not before. A sample that picks nothing is now reported as an empty
+  filter, as `No configured repository is left by filter "sample:70:100"`.
 - Each command now runs in a session of its own. A command that opens the
   terminal itself, such as `sudo` or an old `ssh`, now fails at once instead
   of waiting for an answer behind the progress display. The first Ctrl-C

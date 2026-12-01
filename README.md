@@ -670,12 +670,12 @@ not checked out do not count:
 herd run -n 3 git pull
 ```
 
-`run`, `list`, and custom commands take `--sample PERCENT` to select only
-about that share of the repositories. A repository is picked when the CRC-32
-of its clone URL falls in the first PERCENT percent of the checksum's range,
-so every machine picks the same repositories, and a smaller sample is part
-of every larger one. `herd list --sample 10` shows what
-`herd run --sample 10` acts on:
+`clone`, `run`, `list`, and custom commands take `--sample PERCENT` to
+select only about that share of the repositories. A repository is picked
+when the CRC-32 of its clone URL falls in the first PERCENT percent of the
+checksum's range, so every machine picks the same repositories, and a
+smaller sample is part of every larger one. `herd list --sample 10` shows
+what `herd run --sample 10` acts on:
 
 ```sh
 herd list --sample 10
@@ -693,6 +693,9 @@ herd run --sample :10 git pull
 herd run --sample 10:50 git pull
 herd run --sample 50: git pull
 ```
+
+`--sample` stands for the built-in list filter `sample:LOW:HIGH`, so
+`-f sample:10:20` works too, and so does `-x sample:10:20`.
 
 ### Tree
 

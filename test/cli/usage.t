@@ -258,6 +258,7 @@ the filters it can use, and a command that takes no filter lists none.
     field       Repositories with a field that matches the glob: field:KEY=GLOB
     has-readme  Has a README.md.
     path        Repositories whose path matches the glob: path:team/*
+    sample      A stable share by clone URL hash: sample:PERCENT or sample:LOW:HIGH
     tier1       Repositories of the first tier.
     url         Repositories with a clone URL that matches the glob: url:**github.com**
     vcs         Repositories that use the VCS NAME: vcs:git or vcs:jj
@@ -269,6 +270,7 @@ the filters it can use, and a command that takes no filter lists none.
     field       Repositories with a field that matches the glob: field:KEY=GLOB
     has-readme  Has a README.md.
     path        Repositories whose path matches the glob: path:team/*
+    sample      A stable share by clone URL hash: sample:PERCENT or sample:LOW:HIGH
     tier1       Repositories of the first tier.
     url         Repositories with a clone URL that matches the glob: url:**github.com**
     vcs         Repositories that use the VCS NAME: vcs:git or vcs:jj
@@ -280,6 +282,7 @@ the filters it can use, and a command that takes no filter lists none.
     field       Repositories with a field that matches the glob: field:KEY=GLOB
     has-readme  Has a README.md.
     path        Repositories whose path matches the glob: path:team/*
+    sample      A stable share by clone URL hash: sample:PERCENT or sample:LOW:HIGH
     tier1       Repositories of the first tier.
     url         Repositories with a clone URL that matches the glob: url:**github.com**
     vcs         Repositories that use the VCS NAME: vcs:git or vcs:jj
@@ -289,6 +292,7 @@ the filters it can use, and a command that takes no filter lists none.
     active
     field   Repositories with a field that matches the glob: field:KEY=GLOB
     path    Repositories whose path matches the glob: path:team/*
+    sample  A stable share by clone URL hash: sample:PERCENT or sample:LOW:HIGH
     tier1   Repositories of the first tier.
     url     Repositories with a clone URL that matches the glob: url:**github.com**
     vcs     Repositories that use the VCS NAME: vcs:git or vcs:jj

@@ -24,6 +24,7 @@ gives them.
   dirty\tCheckouts with uncommitted changes (esc)
   field\tRepositories with a field that matches the glob: field:KEY=GLOB (esc)
   path\tRepositories whose path matches the glob: path:team/* (esc)
+  sample\tA stable share by clone URL hash: sample:PERCENT or sample:LOW:HIGH (esc)
   tier1\t(fn [e] (= (e "tier") 1)) (esc)
   tier2\tRepositories of the second tier. (esc)
   url\tRepositories with a clone URL that matches the glob: url:**github.com** (esc)

@@ -167,7 +167,7 @@
 
 (defn- explain-empty
   ``Say why `reason` says a selection is empty. Unless the reason is that the
-  sample or the shell commands emptied it, `quiet?` leaves it out: where the
+  shell commands emptied it, `quiet?` leaves it out: where the
   disk is searched as well, an empty selection would mislead, since the
   discovery can still turn up repositories.``
   [reason quiet?]
@@ -178,10 +178,6 @@
     (eprint "No repository is left of the " (reason :of)
             " selected by "
             (string/join (reason :command-flags) " and "))
-
-    :emptied-by-sample
-    (eprint "No repository is left of the " (reason :of)
-            " selected by --sample " (sample/format (reason :sample)))
 
     :emptied-by-filters
     # Filtering can empty the configuration itself, before the location is
@@ -297,20 +293,23 @@
   (when-let [text (parsed "limit")]
     (exit-on-error "Invalid --limit: " (fn [] (parse-count text)))))
 
-(defn- sample-from
-  "Return the validated --sample range, nil without one, or report the mistake and exit."
+(defn- sample-steps
+  ``The filter step that --sample stands for, as a list of at most one: the
+  built-in list filter `sample` with the range as LOW:HIGH. Report a mistake
+  in the range and exit.``
   [parsed]
-  (when-let [text (parsed "sample")]
-    (exit-on-error "Invalid --sample: " (fn [] (sample/parse text)))))
+  (if-let [text (parsed "sample")]
+    (let [[low high] (exit-on-error "Invalid --sample: " (fn [] (sample/parse text)))]
+      [(named-filters/step (string "sample:" low ":" high))])
+    []))
 
 (defn- selection-options
-  ``The selection options `parsed` holds: where, from which anchors, by which
-  -f and -x, and which --sample.``
+  ``The selection options `parsed` holds: where, from which anchors, and by
+  which --sample, -f and -x.``
   [parsed]
   {:at-path (parsed "at")
    :all-anchors? (parsed "all-anchors")
-   :filter-values (filter-steps parsed)
-   :sample (sample-from parsed)})
+   :filter-values [;(sample-steps parsed) ;(filter-steps parsed)]})
 
 (defn- paged-from-flags
   ``Whether --pager or --no-pager asks for the results to be paged, or
