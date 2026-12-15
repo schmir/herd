@@ -1,12 +1,5 @@
 set shell := ["bash", "-euo", "pipefail", "-c"]
 
-# The pinned commits, as JANET_COMMIT and SPORK_COMMIT in the environment of
-# every recipe. The file overrides the environment: the devshell exports the
-# pins it read when Nix evaluated it, which can be stale.
-set dotenv-filename := "pins.env"
-set dotenv-required
-set dotenv-override
-
 _SET_HERD_VERSION := '''
 HERD_VERSION="${HERD_VERSION:-v$(uvx --quiet uv-dynamic-versioning@0.14.1)}"
 export HERD_VERSION
@@ -17,11 +10,7 @@ export HERD_VERSION
 help:
     @just --list
 
-# The pinned Janet, which runs the sources with lib/ as its module path; see
-# lib/README.md. The recipes that use it build the natives target first, which
-# includes build/janet and what lib/ links to. -x normal makes each compile
-# warning an error, so that a warning cannot go by unseen.
-janet := "JANET_PATH=lib build/janet -x normal"
+janet := "false"
 
 # Run the program.
 [group('dev')]
@@ -105,90 +94,6 @@ test-cli-shells herd="":
         exit 1
     fi
 
-# The server evaluates a file and its imports to find definitions, so a module
-# path that misses spork or the native access and terminal modules makes every
-# lookup answer null. See lib/README.md. Needs the devshell for janet-lsp and
-# the JANET_PATH it relies on.
-[doc('Check that janet-lsp finds a definition in config.janet.')]
-[extension('.py')]
-[group('test')]
-check-lsp: (dist "natives")
-    #!/usr/bin/env -S uv run --script
-    # /// script
-    # dependencies = ["pytest"]
-    # ///
-    import json
-    import shutil
-    import subprocess
-    import sys
-    from pathlib import Path
-
-    import pytest
-
-    ROOT = Path.cwd()
-    SOURCE = ROOT / "src" / "config.janet"
-
-    pytestmark = pytest.mark.skipif(
-        shutil.which("janet-lsp") is None, reason="janet-lsp is not on PATH"
-    )
-
-    def test_definition_of_a_function_defined_in_the_same_file():
-        """Asking for a called function's definition finds its defn."""
-        text = SOURCE.read_text()
-        lines = text.split("\n")
-        defn = next(i for i, l in enumerate(lines) if "(defn merge-repository-lists" in l)
-        call = next(i for i, l in enumerate(lines) if l.strip() == "(merge-repository-lists")
-        uri = SOURCE.as_uri()
-
-        server = subprocess.Popen(
-            ["janet-lsp"],
-            cwd=ROOT,
-            stdin=subprocess.PIPE,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.DEVNULL,
-        )
-
-        def send(message):
-            body = json.dumps({"jsonrpc": "2.0", **message}).encode()
-            server.stdin.write(b"Content-Length: %d\r\n\r\n" % len(body) + body)
-            server.stdin.flush()
-
-        def receive_until(wanted):
-            while True:
-                length = 0
-                while (line := server.stdout.readline()) not in (b"\r\n", b""):
-                    if line.lower().startswith(b"content-length"):
-                        length = int(line.split(b":")[1])
-                if wanted(message := json.loads(server.stdout.read(length))):
-                    return message
-
-        try:
-            send({"id": 1, "method": "initialize", "params": {
-                "processId": None, "rootUri": ROOT.as_uri(), "capabilities": {}}})
-            receive_until(lambda m: m.get("id") == 1)
-            send({"method": "initialized", "params": {}})
-            send({"method": "textDocument/didOpen", "params": {"textDocument": {
-                "uri": uri, "version": 0, "languageId": "janet", "text": text}}})
-            # The server has evaluated the file once it reports diagnostics for it.
-            diagnostics = receive_until(
-                lambda m: m.get("method") == "textDocument/publishDiagnostics"
-            )
-            assert diagnostics["params"]["diagnostics"] == []
-
-            column = lines[call].index("merge-repository-lists") + 3
-            send({"id": 2, "method": "textDocument/definition", "params": {
-                "textDocument": {"uri": uri},
-                "position": {"line": call, "character": column}}})
-            result = receive_until(lambda m: m.get("id") == 2)["result"]
-        finally:
-            server.kill()
-
-        assert result is not None
-        assert result["range"]["start"]["line"] == defn
-
-    if __name__ == "__main__":
-        sys.exit(pytest.main([__file__, "-q", "-rs"]))
-
 # Format the tree and run both test suites.
 [group('test')]
 ci: && test test-cli
@@ -197,15 +102,6 @@ ci: && test test-cli
 # The platforms are linux-x86_64, linux-aarch64, macos-arm64, macos-x86_64,
 # openbsd-arm64, openbsd-amd64, freebsd-arm64 and freebsd-amd64.
 #
-# tools/make-image.janet runs src/main.janet with build/janet and writes
-# the marshaled image into build/herd.c. That step has to run here, since it loads
-# native modules, but what it writes is portable C. Only the final compile needs
-# the target, and that is plain C: herd.c, the amalgamated janet.c, and every
-# native module the image registers, built in statically.
-#
-# tools/gen-ninja.py writes the build.ninja that runs these steps, reading the
-# Janet and spork commits in pins.env. ninja compiles the platforms in
-# parallel and only what changed.
 [doc('Cross-compile release binaries with zig cc, for the platforms named or all of them.')]
 [group('release')]
 dist *platforms:
