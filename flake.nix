@@ -43,6 +43,10 @@
       );
     in
     {
+      packages = forAllSystems (system: {
+        clozy = (import nixpkgs { inherit system; }).callPackage ./nix/clozy.nix { };
+      });
+
       devShells = forAllSystems (
         system:
         let
@@ -179,6 +183,7 @@
             packages = with pkgs; [
               coreutils
               janet-lsp
+              (callPackage ./nix/clozy.nix { })
             ];
 
             env = pins;
