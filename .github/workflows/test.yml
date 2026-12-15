@@ -178,4 +178,4 @@ jobs:
 
       # The prysk version pyproject.toml names.
       - name: Run the command-line tests
-        run: uv run prysk test/cli/
+        run: uv run pytest -q -n auto test/cli

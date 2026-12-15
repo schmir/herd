@@ -5,7 +5,13 @@
 name = "herd-tests"
 dynamic = ["version"]
 requires-python = ">=3.13"
-dependencies = ["packaging==26.3", "prysk==0.20.0"]
+dependencies = [
+    "packaging==26.3",
+    "prysk==0.20.0",
+    "pytest==9.2.0",
+    "pytest-prysk==0.4.0",
+    "pytest-xdist==3.8.0",
+]
 classifiers = [
   "Private :: Do Not Upload", # Prevent uploads to PyPI
 ]

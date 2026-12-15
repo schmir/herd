@@ -33,7 +33,8 @@ fetches the Janet and spork versions pinned in `pins.env`.
 - Run one unit test file:
   `JANET_PATH=lib build/janet -x normal test/config.janet` (after
   `just build`).
-- `just test-cli`: prysk tests in `test/cli/*.t` against `build/herd`, or
+- `just test-cli`: prysk tests in `test/cli/*.t` against `build/herd`, run
+  through pytest in parallel (pytest-prysk, pytest-xdist), or
   `just test-cli path/to/herd`. One test:
   `HERD=$PWD/build/herd uv run prysk test/cli/run.t`.
 - `just test-cli-shells`: the CLI tests under dash, bash, busybox and mksh

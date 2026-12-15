@@ -34,7 +34,8 @@ test: build
     set -uo pipefail
     echo "All test scripts passed."
 
-# Name a release binary to test what ships.
+# Name a release binary to test what ships. pytest runs the files in
+# parallel. One test: uv run prysk test/cli/run.t (add -i to accept new output).
 [doc('Run the command-line tests in test/cli/ against build/herd or the binary named.')]
 [group('test')]
 test-cli herd="":
@@ -46,7 +47,8 @@ test-cli herd="":
         herd=build/herd
     fi
     [[ "$herd" == /* ]] || herd="$PWD/$herd"
-    HERD="$herd" uv run prysk test/cli/
+    echo "testing $herd" >&2
+    HERD="$herd" uv run pytest -q -n auto test/cli
 
 # herd runs commands with `sh -c`, found on PATH, and the message a shell
 # gives for an unknown command differs from one shell to the next. Put each

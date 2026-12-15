@@ -13,13 +13,6 @@ if [ ! -x "${HERD:-}" ]; then
     exit 1
 fi
 
-# Name the binary once per run, on the terminal, since prysk compares
-# everything a test prints.
-if [ ! -e "$PRYSK_TEMP/herd-shown" ]; then
-    : >"$PRYSK_TEMP/herd-shown"
-    { echo "testing $HERD" >/dev/tty; } 2>/dev/null
-fi
-
 # The physical path, since macOS reaches the temp directory through a
 # symlink and herd prints the paths it resolves.
 ROOT=$(pwd -P)
