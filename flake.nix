@@ -52,6 +52,7 @@
                 gnutar
                 jujutsu
                 just
+                (callPackage ./nix/clozy.nix { })
               ]
               ++ shells;
           };
@@ -81,7 +82,6 @@
             ];
             packages = with pkgs; [
               coreutils
-              (callPackage ./nix/clozy.nix { })
             ];
           };
         }

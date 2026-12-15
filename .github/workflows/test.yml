@@ -21,8 +21,9 @@ env:
   HERD_VERSION: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
 
 jobs:
-  # The suites in test/ load herd's modules into Janet, so they test the
-  # sources rather than a binary, and one platform is enough.
+  # clozy builds build/herd with the compiler inside, so one platform is
+  # enough here. The command-line tests of every platform run in the check
+  # job below.
   test:
     runs-on: ubuntu-26.04
     steps:
@@ -36,31 +37,7 @@ jobs:
       # tests. Fetch its packages in a step of their own, so that the nix
       # output stays out of the log of the tests.
       - name: Set up the ci shell
-        id: ci
-        run: |
-          zig=$(nix develop .#ci --command zig version)
-          echo "zig=$zig" >> "$GITHUB_OUTPUT"
-      # Janet's checkout and boot step and the spork checkout, once per pinned
-      # commit. With them restored, the steps in build.ninja find nothing to do.
-      # The key also holds tools/gen-ninja.py, which has the command that builds
-      # Janet, so that a change to the command builds Janet again.
-      # Both jobs make the same files, so either may save them.
-      - uses: actions/cache@v6
-        with:
-          path: |
-            dist/janet-*
-            deps/spork
-            !deps/spork/spork/*.so
-            deps/spork.commit
-          key: janet-spork-${{ hashFiles('pins.env', 'tools/fetch-spork.sh', 'tools/gen-ninja.py') }}
-      # just test links build/herd with zig, so the zig cache of the build job
-      # below helps here too. Only restored: this job links one target, and a
-      # cache it saved under the same key would lack the others.
-      - uses: actions/cache/restore@v6
-        with:
-          path: ~/.cache/zig
-          key: zig-${{ steps.ci.outputs.zig }}-${{ hashFiles('tools/gen-ninja.py') }}
-          restore-keys: zig-${{ steps.ci.outputs.zig }}-
+        run: nix develop .#ci --command true
       - name: Run tests
         run: nix develop .#ci --command just test
 
@@ -88,10 +65,10 @@ jobs:
           chmod +x bin/linux-x86_64/herd
           nix develop .#ci --command just test-cli-shells bin/linux-x86_64/herd
 
-  # One job builds every platform: zig cc cross-compiles the image
-  # tools/make-image.janet writes into build/herd.c, so no build has to run on
-  # the machine it targets. Running on every push means a change to spork, the
-  # pinned Janet or zig breaks here rather than while a tag is being cut.
+  # One job builds every platform: clozy builds each binary from the stubs
+  # of its release, so no build has to run on the machine it targets.
+  # Running on every push means a change to clozy breaks here rather than
+  # while a tag is being cut.
   build:
     runs-on: ubuntu-26.04
     outputs:
@@ -103,35 +80,8 @@ jobs:
       - uses: astral-sh/setup-uv@v10.2.0
       - uses: cachix/install-nix-action@v31
       - name: Set up the ci shell
-        id: ci
-        run: |
-          zig=$(nix develop .#ci --command zig version)
-          echo "zig=$zig" >> "$GITHUB_OUTPUT"
-      # Janet's checkout and boot step and the spork checkout, once per pinned
-      # commit. With them restored, the steps in build.ninja find nothing to do.
-      # The key also holds tools/gen-ninja.py, which has the command that builds
-      # Janet, so that a change to the command builds Janet again.
-      # Both jobs make the same files, so either may save them.
-      - uses: actions/cache@v6
-        with:
-          path: |
-            dist/janet-*
-            deps/spork
-            !deps/spork/spork/*.so
-            deps/spork.commit
-          key: janet-spork-${{ hashFiles('pins.env', 'tools/fetch-spork.sh', 'tools/gen-ninja.py') }}
-      # zig builds libc and compiler-rt for each target the first time it
-      # links for it, which is most of the time a cross-compile takes. The
-      # targets are in tools/gen-ninja.py. A change there starts from the
-      # last cache of the same zig and saves a new one, so that a new target
-      # is kept. herd's own sources do not go into the cache, so it does not
-      # grow from one commit to the next.
-      - uses: actions/cache@v6
-        with:
-          path: ~/.cache/zig
-          key: zig-${{ steps.ci.outputs.zig }}-${{ hashFiles('tools/gen-ninja.py') }}
-          restore-keys: zig-${{ steps.ci.outputs.zig }}-
-      - name: Cross-compile
+        run: nix develop .#ci --command true
+      - name: Build for every platform
         run: nix develop .#ci --command just dist
       # The version the binaries report, for the check job.
       - name: Record the version
@@ -198,9 +148,12 @@ jobs:
             # The runner is glibc; a musl binary running here is the
             # portability claim under test.
             linux-*) file "$HERD" | grep -q 'statically linked' ;;
-            # Apple silicon runs nothing unsigned, so zig signs ad hoc for
-            # arm64. An Intel Mac runs unsigned code, and zig leaves it so.
-            macos-arm64) codesign --verify "$HERD" ;;
+            # Apple silicon runs nothing unsigned, so the binary has an ad hoc
+            # signature for arm64. An Intel Mac runs unsigned code. Do not
+            # use codesign --verify: clozy appends the program after the
+            # Mach-O image, and strict validation rejects that. The kernel
+            # accepts it, and the --version run below proves that.
+            macos-arm64) codesign -dv "$HERD" 2>&1 | grep -q 'Signature=adhoc' ;;
           esac
           # Asking for the version also proves the build baked one in.
           test "$("$HERD" --version)" = "herd $HERD_VERSION"
