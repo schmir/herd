@@ -27,6 +27,11 @@ priority = 2
 command = "nixfmt"
 includes = ["*.nix"]
 
+[formatter.zprint]
+command = "zprint"
+options = ["{:search-config? true}", "-w"]
+includes = ["*.clj", "*.cljc", "*.cljs", "*.edn"]
+
 [formatter.shfmt]
 command = "shfmt"
 options = ["-w", "-i", "4"]

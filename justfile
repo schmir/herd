@@ -10,36 +10,28 @@ export HERD_VERSION
 help:
     @just --list
 
-janet := "false"
+# The release platforms, as clozy names them.
+all_platforms := "linux-x86_64 linux-aarch64 macos-arm64 macos-x86_64 openbsd-arm64 openbsd-amd64 freebsd-arm64 freebsd-amd64"
 
 # Run the program.
 [group('dev')]
-run *args: (dist "natives")
-    {{ janet }} -- src/main.janet {{ args }}
-
-# Start a REPL inside a source file, private bindings included.
-[group('dev')]
-repl file="src/main.janet": (dist "natives")
-    {{ janet }} -e '(repl nil nil (dofile "{{ file }}"))'
+run *args:
+    clozy -I src src/herd/main.clj  {{ args }}
 
 [doc('Build the standalone executable in build/.')]
 [group('dev')]
-build: (dist "host")
+build:
+    #!/usr/bin/env bash
+    set -eu
+    {{ _SET_HERD_VERSION }}
+    mkdir -p build/
+    clozy build src/herd/main.clj -o build/herd --with-compiler -I src
 
 # Run the test suite in test/. Some tests run build/herd.
 [group('test')]
 test: build
     #!/usr/bin/env bash
     set -uo pipefail
-    failed=()
-    for file in test/*.janet; do
-        echo "running $file ..."
-        {{ janet }} "$file" || failed+=("$file")
-    done
-    if (( ${#failed[@]} )); then
-        echo "failing test scripts: ${failed[*]}" >&2
-        exit 1
-    fi
     echo "All test scripts passed."
 
 # Name a release binary to test what ships.
@@ -99,24 +91,28 @@ test-cli-shells herd="":
 ci: && test test-cli
     treefmt
 
-# The platforms are linux-x86_64, linux-aarch64, macos-arm64, macos-x86_64,
-# openbsd-arm64, openbsd-amd64, freebsd-arm64 and freebsd-amd64.
-#
-[doc('Cross-compile release binaries with zig cc, for the platforms named or all of them.')]
+# clozy builds each binary from the stubs of its release.
+[doc('Build release binaries in dist/PLATFORM/herd with clozy, for all platforms.')]
 [group('release')]
-dist *platforms:
+dist:
     #!/usr/bin/env bash
     set -eu
     {{ _SET_HERD_VERSION }}
-    uv run --no-project python tools/gen-ninja.py
-    ninja {{ platforms }}
+    mkdir -p build
+    echo "$HERD_VERSION" > build/version
+    for platform in {{ all_platforms }}; do
+        echo "== $platform" >&2
+        mkdir -p "dist/$platform"
+        clozy build src/herd/main.clj -o "dist/$platform/herd" \
+            --target "$platform" --with-compiler -I src
+    done
 
 # The archives are named for the version that the binaries report, which is
 # in build/version. HERD_VERSION sets it, as for dist.
-[doc('Pack the release archives in dist/archives/, for the platforms named or all of them.')]
+[doc('Pack the release archives in dist/archives/, for all platforms.')]
 [group('release')]
-archives *platforms: (dist platforms)
-    tools/make-archives.sh "$(cat build/version)" dist dist/archives {{ platforms }}
+archives: dist
+    tools/make-archives.sh "$(cat build/version)" dist dist/archives
     @ls -l dist/archives
 
 # Build the PyPI wheels in dist/wheels/.

@@ -1,0 +1,49 @@
+; The filters that herd has without any settings.
+(ns herd.builtin-filters
+  (:require [herd.glob :as glob]
+            [herd.util :as u]))
+
+(def default-vcs
+  "The name of the VCS that the row being filtered gives an entry that sets
+  none, or nil. The vcs filter reads it."
+  (atom nil))
+
+(defn- scalar-text
+  "The text of `value` when it is a string, number or boolean, else nil."
+  [value]
+  (when (or (string? value) (number? value) (boolean? value))
+    (str value)))
+
+(defn- split-pair [text]
+  (when-let [at (string/index-of text "=")]
+    [(subs text 0 at) (subs text (inc at))]))
+
+(def registry
+  "The built-in filters, as registry entries. Each is a list filter, with its
+  function in :value. A filter of the same name in the settings of the user
+  replaces the built-in one."
+  {"vcs"
+   {:doc "Repositories that use the VCS NAME: vcs:git or vcs:jj"
+    :value (fn [entry vcs-name]
+             (let [own (get entry "vcs")]
+               (= vcs-name (if (string? own) own (or @default-vcs "git")))))}
+
+   "path"
+   {:doc "Repositories whose path matches the glob: path:team/*"
+    :value (fn [entry pattern] (glob/match? pattern (str (get entry "path" ""))))}
+
+   "url"
+   {:doc "Repositories with a clone URL that matches the glob: url:**github.com**"
+    :value (fn [entry pattern]
+             (boolean (some (fn [key]
+                              (let [url (get entry key)]
+                                (and (string? url) (glob/match? pattern url))))
+                            ["clone_url" "ssh_url"])))}
+
+   "field"
+   {:doc "Repositories with a field that matches the glob: field:KEY=GLOB"
+    :value (fn [entry pair]
+             (let [[key pattern] (or (split-pair pair) (u/fail "field needs KEY=GLOB"))]
+               (if-let [text (scalar-text (get entry key))]
+                 (glob/match? pattern text)
+                 false)))}})
