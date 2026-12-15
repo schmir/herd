@@ -6,11 +6,11 @@ repositories the filter keeps are drawn.
   > [{"path": "api", "clone_url": "api-url", "group": "platform"},
   >  {"path": "web", "clone_url": "web-url"}]
   > JSON
-  $ cat >"$CONFIG/config.jdn" <<'JDN'
-  > {:filters {"platform" {:janet (fn [e] (= (e "group") "platform"))}}
+  $ cat >"$CONFIG/config.edn" <<'EDN'
+  > {:filters {"platform" {:clj (fn [e] (= (e "group") "platform"))}}
   >  :checkouts [{:list "repos.json" :anchor "/srv/all"}
   >              {:list "repos.json" :anchor "/srv/platform" :use-filters ["platform"]}]}
-  > JDN
+  > EDN
   $ herd tree -r
   /srv/all (repos.json, 2 repositories)
   ├── api
@@ -22,12 +22,12 @@ repositories the filter keeps are drawn.
 A row can exclude a filter with "!name", and keeps what the filter leaves
 out. It mixes with plain names in the order written.
 
-  $ cat >"$CONFIG/config.jdn" <<'JDN'
-  > {:filters {"platform" {:janet (fn [e] (= (e "group") "platform"))}
-  >            "all" {:janet (fn [e] true)}}
+  $ cat >"$CONFIG/config.edn" <<'EDN'
+  > {:filters {"platform" {:clj (fn [e] (= (e "group") "platform"))}
+  >            "all" {:clj (fn [e] true)}}
   >  :checkouts [{:list "repos.json" :anchor "/srv/other" :use-filters ["!platform"]}
   >              {:list "repos.json" :anchor "/srv/none" :use-filters ["all" "!all"]}]}
-  > JDN
+  > EDN
   $ herd tree -r
   /srv/none (repos.json [filters all, !all])
   

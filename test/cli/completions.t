@@ -23,14 +23,14 @@ Anything else is a mistake.
 The scripts learn the commands from herd itself, so the ones the
 configuration defines are offered too.
 
-  $ cat >"$CONFIG/config.jdn" <<'JDN'
+  $ cat >"$CONFIG/config.edn" <<'EDN'
   > {:commands {"greet" {:command "echo hi" :description "Say hi."}}
-  >  :filters {"tier1"  {:janet (fn [e] (= (e "tier") 1))}
-  >            "active" {:janet (fn [e] (e "active"))}
+  >  :filters {"tier1"  {:clj (fn [e] (= (e "tier") 1))}
+  >            "active" {:clj (fn [e] (e "active"))}
   >            "has-readme" {:sh "test -f README.md"}
-  >            "tier2"  {:janet (fn [e] (= (e "tier") 2)) :doc "Repositories of the second tier."}
+  >            "tier2"  {:clj (fn [e] (= (e "tier") 2)) :doc "Repositories of the second tier."}
   >            "has-tests" {:sh "test -d test" :doc "Has a test directory."}}}
-  > JDN
+  > EDN
   $ herd completions commands
   clone\tCheck out the configured repositories beneath a path. (esc)
   completions\tPrint a shell completion script for herd. (esc)

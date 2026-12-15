@@ -45,7 +45,7 @@ A repository that is not checked out is neither.
 clone does not take them.
 
   $ herd clone --dirty 2>&1 | head -1
-  usage error: unknown option dirty
+  usage error: Unknown option: --dirty
 
 -f with a shell command keeps the repositories where it exits 0, run in each
 one. Several must all hold, and they combine with --dirty and --clean.
@@ -100,10 +100,10 @@ color.
 A filter in :filters can stand for a shell command, and -f then takes its
 name. A name that no filter defines is still a command of its own.
 
-  $ cat >"$CONFIG/config.jdn" <<'JDN'
+  $ cat >"$CONFIG/config.edn" <<'EDN'
   > {:filters {"has-notes" {:sh "test -f notes"}
   >            "no-notes"  {:sh "test ! -f notes"}}}
-  > JDN
+  > EDN
   $ herd list -f has-notes
   ok\t$ROOT/home/src/api\t$ROOT/origins/api (esc)
   $ herd list -f no-notes -f 'test -f marker'
@@ -128,7 +128,7 @@ takes filters that narrow a list.
 A word is a command only when a program of that name can be run, and a file
 on PATH that nobody may execute is not one.
 
-  $ rm -f "$CONFIG/config.jdn"
+  $ rm -f "$CONFIG/config.edn"
   $ printf '#!/bin/sh\n' >"$ROOT/bin/not-executable"
   $ herd list -f not-executable
   "not-executable" is neither a configured filter nor a command; configured filters are "field", "path", "url", "vcs"

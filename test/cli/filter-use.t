@@ -4,13 +4,13 @@ those steps run in order, which are written as -f and -x take them.
   $ . "$TESTDIR/setup.sh"
   $ two_repos
   $ cd "$HOME"
-  $ cat >"$CONFIG/config.jdn" <<'JDN'
+  $ cat >"$CONFIG/config.edn" <<'EDN'
   > {:filters {"api" {:use ["path:src/a*"] :doc "The API repository"}
-  >            "platform" {:janet (fn [entry] (= (entry "group") "platform"))}
+  >            "platform" {:clj (fn [entry] (= (entry "group") "platform"))}
   >            "platform-git" {:use ["platform" "vcs:git"]}
   >            "not-api" {:use ["!api"]}
   >            "outer" {:use ["platform-git" "!field:group=web"]}}}
-  > JDN
+  > EDN
   $ herd list -f api
   missing\t$ROOT/home/src/api\t$ROOT/origins/api (esc)
   $ herd list -x api
@@ -42,42 +42,42 @@ steps.
 
 A checkout row can use it in :use-filters.
 
-  $ cat >"$CONFIG/config.jdn" <<'JDN'
+  $ cat >"$CONFIG/config.edn" <<'EDN'
   > {:filters {"api" {:use ["path:src/a*"]}}
   >  :checkouts [{:list "repos.json" :use-filters ["api"]}]}
-  > JDN
+  > EDN
   $ herd list
   missing\t$ROOT/home/src/api\t$ROOT/origins/api (esc)
 
 The steps are checked when the settings load.
 
-  $ cat >"$CONFIG/config.jdn" <<'JDN'
+  $ cat >"$CONFIG/config.edn" <<'EDN'
   > {:filters {"a" {:use ["nope"]}}}
-  > JDN
+  > EDN
   $ herd list 2>&1 | grep -c 'filter "a" names an unknown filter "nope"'
   1
-  $ cat >"$CONFIG/config.jdn" <<'JDN'
+  $ cat >"$CONFIG/config.edn" <<'EDN'
   > {:filters {"a" {:use ["b"]} "b" {:use ["a"]}}}
-  > JDN
+  > EDN
   $ herd list 2>&1 | grep -c 'filters use each other in a cycle'
   1
-  $ cat >"$CONFIG/config.jdn" <<'JDN'
+  $ cat >"$CONFIG/config.edn" <<'EDN'
   > {:filters {"a" {:use ["a"]}}}
-  > JDN
+  > EDN
   $ herd list 2>&1 | grep -c 'in a cycle'
   1
-  $ cat >"$CONFIG/config.jdn" <<'JDN'
+  $ cat >"$CONFIG/config.edn" <<'EDN'
   > {:filters {"a" {:use ["true"]}}}
-  > JDN
+  > EDN
   $ herd list 2>&1 | grep -c 'filter "a" names an unknown filter "true"'
   1
-  $ cat >"$CONFIG/config.jdn" <<'JDN'
+  $ cat >"$CONFIG/config.edn" <<'EDN'
   > {:filters {"a" {:use []}}}
-  > JDN
-  $ herd list 2>&1 | grep -c 'needs a non-empty array of filter names in :use'
+  > EDN
+  $ herd list 2>&1 | grep -c 'needs a non-empty vector of filter names in :use'
   1
-  $ cat >"$CONFIG/config.jdn" <<'JDN'
+  $ cat >"$CONFIG/config.edn" <<'EDN'
   > {:filters {"a" {:use ["path:x"] :sh "true"}}}
-  > JDN
+  > EDN
   $ herd list 2>&1 | grep -c 'needs exactly one of'
   1

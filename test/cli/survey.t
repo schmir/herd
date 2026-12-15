@@ -60,8 +60,8 @@ reported.
 A filter narrows the configured side only. A repository it leaves out is
 still configured, so it is not extra.
 
-  $ cat >"$CONFIG/config.jdn" <<'EOF'
-  > {:filters {"platform" {:janet (fn [e] (= (e "group") "platform"))}}}
+  $ cat >"$CONFIG/config.edn" <<'EOF'
+  > {:filters {"platform" {:clj (fn [e] (= (e "group") "platform"))}}}
   > EOF
   $ herd list --ok --extra -f platform
   ok\t$ROOT/home/src/api\t$ROOT/origins/api (esc)
@@ -72,15 +72,15 @@ A checkout row's own filter does count: a repository it leaves out is not
 meant to be there.
 
   $ git clone -q "$ROOT/origins/web" src/web
-  $ cat >"$CONFIG/config.jdn" <<'EOF'
-  > {:filters {"platform" {:janet (fn [e] (= (e "group") "platform"))}}
+  $ cat >"$CONFIG/config.edn" <<'EOF'
+  > {:filters {"platform" {:clj (fn [e] (= (e "group") "platform"))}}
   >  :checkouts [{:list "repos.json" :use-filters ["platform"]}]}
   > EOF
   $ herd list --extra
   extra\t$ROOT/home/src/bare\t (esc)
   extra\t$ROOT/home/src/scratch\tgit@example.com:scratch.git (esc)
   extra\t$ROOT/home/src/web\t$ROOT/origins/web (esc)
-  $ rm -r "$CONFIG/config.jdn" src/web
+  $ rm -r "$CONFIG/config.edn" src/web
 
 --max-depth limits the discovery, with the path itself at depth zero.
 

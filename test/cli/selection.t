@@ -7,7 +7,7 @@ need not exist, since list prints what is configured.
   >  {"path": "foobar", "ssh_url": "foobar"},
   >  {"path": "other", "ssh_url": "other"}]
   > EOF
-  $ echo '{:checkouts [{:list "repos.json" :anchor "/srv"}]}' >"$CONFIG/config.jdn"
+  $ echo '{:checkouts [{:list "repos.json" :anchor "/srv"}]}' >"$CONFIG/config.edn"
 
 A directory selects everything below it.
 
@@ -68,7 +68,7 @@ contains it, and an anchor does not contain its parent directory.
   $ cat >"$CONFIG/other.json" <<'EOF'
   > [{"path": "unrelated", "ssh_url": "unrelated"}]
   > EOF
-  $ cat >"$CONFIG/config.jdn" <<'EOF'
+  $ cat >"$CONFIG/config.edn" <<'EOF'
   > {:checkouts [{:list "repos.json" :anchor "/work"}
   >              {:list "team.json" :anchor "/work/team"}
   >              {:list "other.json" :anchor "/other"}]}
@@ -95,7 +95,7 @@ contains it, and an anchor does not contain its parent directory.
 Configured paths and the working location may reach one directory through
 different symlinks, so both are resolved before they are compared.
 
-  $ rm "$CONFIG"/*.json "$CONFIG/config.jdn"
+  $ rm "$CONFIG"/*.json "$CONFIG/config.edn"
   $ mkdir -p real/work/repo
   $ ln -s real link
   $ cat >"$CONFIG/repos.json" <<EOF
@@ -103,7 +103,7 @@ different symlinks, so both are resolved before they are compared.
   >  {"path": "absent", "ssh_url": "absent"}]
   > EOF
   $ echo "{:checkouts [{:list \"repos.json\" :anchor \"$ROOT/link/work\"}]}" \
-  >   >"$CONFIG/config.jdn"
+  >   >"$CONFIG/config.edn"
 
   $ herd list -C real/work
   missing\t$ROOT/link/work/repo\trepo (esc)

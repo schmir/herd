@@ -88,7 +88,7 @@ long path loses its head to fit. Until then its row does not.
 On a terminal, a tree goes through the pager, colored: a repository green and
 a note dimmed. The pager here is a command that keeps what it is given.
 
-  $ echo "{:pager \"cat >'$ROOT/paged'\"}" >"$CONFIG/config.jdn"
+  $ echo "{:pager \"cat >'$ROOT/paged'\"}" >"$CONFIG/config.edn"
   $ tty herd tree -r
   $ sed "s|$ROOT|\$ROOT|g" "$ROOT/paged"
   $ROOT/home\x1b[2m (repos.json)\x1b[0m (esc)
@@ -114,7 +114,7 @@ list --tree does the same, with the status of each repository dimmed beside it.
 
 A placement that cannot be read is red as a whole.
 
-  $ echo "{:pager \"cat >'$ROOT/paged'\" :checkouts [{:list \"gone.json\" :anchor \"/srv\"}]}" >"$CONFIG/config.jdn"
+  $ echo "{:pager \"cat >'$ROOT/paged'\" :checkouts [{:list \"gone.json\" :anchor \"/srv\"}]}" >"$CONFIG/config.edn"
   $ tty herd tree
   $ cat "$ROOT/paged"
   \x1b[31m/srv (gone.json [broken: list file missing])\x1b[0m (esc)
@@ -126,7 +126,7 @@ herd run goes through the pager once it is done, when asked, with the blocks
 colored. Nothing is left on the terminal but the progress display and the
 count.
 
-  $ echo "{:pager \"cat >'$ROOT/paged'\"}" >"$CONFIG/config.jdn"
+  $ echo "{:pager \"cat >'$ROOT/paged'\"}" >"$CONFIG/config.edn"
   $ tty --columns 21 herd run -j 1 --pager --show-output always echo hi | grep -a -c -e '✓' -e '| '
   0
   [1]
@@ -148,7 +148,7 @@ diff shows its results through the pager without being asked.
 With nothing to show, the pager does not start, which would only flash the
 screen.
 
-  $ echo "{:pager \"touch '$ROOT/started'; cat >/dev/null\"}" >"$CONFIG/config.jdn"
+  $ echo "{:pager \"touch '$ROOT/started'; cat >/dev/null\"}" >"$CONFIG/config.edn"
   $ tty herd run -j 1 --pager --show-output never true | tail -1
   2 succeeded, 0 failed, 0 skipped, 0 not checked out
   $ test -e "$ROOT/started" || echo no pager started
@@ -156,16 +156,16 @@ screen.
 
 A pager that cannot be found leaves the text printed.
 
-  $ echo '{:pager "herd-no-such-pager 2>/dev/null"}' >"$CONFIG/config.jdn"
+  $ echo '{:pager "herd-no-such-pager 2>/dev/null"}' >"$CONFIG/config.edn"
   $ tty herd tree -r | sed -n 3p
       ├── \x1b[32ma\x1b[0m (esc)
 
 A pager that quits before it has read everything does not end herd, and a
 pager that is turned off leaves the text printed.
 
-  $ echo '{:pager "exit 0"}' >"$CONFIG/config.jdn"
+  $ echo '{:pager "exit 0"}' >"$CONFIG/config.edn"
   $ tty herd tree -r
-  $ echo '{:pager false}' >"$CONFIG/config.jdn"
+  $ echo '{:pager false}' >"$CONFIG/config.edn"
   $ tty herd tree -r | sed -n 3p
       ├── \x1b[32ma\x1b[0m (esc)
 
@@ -175,7 +175,7 @@ and exits with the status 130 of a program an interrupt ended.
 
   $ mkdir -p src/c/.git src/d/.git
   $ echo '[{"path": "src/c", "ssh_url": "c-url"}, {"path": "src/d", "ssh_url": "d-url"}]' >"$CONFIG/more.json"
-  $ echo '{}' >"$CONFIG/config.jdn"
+  $ echo '{}' >"$CONFIG/config.edn"
   $ tty --interrupt 1.5 herd run -j 1 sleep 1 | tail -2
   Interrupted after \d of 4 repositories (re)
   \d succeeded, 0 failed, 0 skipped, 0 not checked out (re)

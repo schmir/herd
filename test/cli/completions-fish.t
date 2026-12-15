@@ -4,11 +4,11 @@ gives them.
 
   $ command -v fish > /dev/null || exit 80
   $ . "$TESTDIR/setup.sh"
-  $ cat >"$CONFIG/config.jdn" <<'JDN'
+  $ cat >"$CONFIG/config.edn" <<'EDN'
   > {:commands {"greet" {:command "echo hi" :description "Say hi."}}
-  >  :filters {"tier1"  {:janet (fn [e] (= (e "tier") 1))}
-  >            "tier2"  {:janet (fn [e] (= (e "tier") 2)) :doc "Repositories of the second tier."}}}
-  > JDN
+  >  :filters {"tier1"  {:clj (fn [e] (= (e "tier") 1))}
+  >            "tier2"  {:clj (fn [e] (= (e "tier") 2)) :doc "Repositories of the second tier."}}}
+  > EDN
   $ command -v fish > /dev/null || exit 80
   $ fish_offers() { fish -c 'herd completions fish | source; complete -C "$argv"' "$*"; }
   $ fish_offers 'herd list --sa'

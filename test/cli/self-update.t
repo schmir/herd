@@ -54,12 +54,12 @@ in a directory named as the archive is, as the release workflow packs it.
 herd self-update does not read the configuration, so a broken one cannot
 stop it. herd knows the command only when it is the first argument.
 
-  $ echo '[' >"$CONFIG/config.jdn"
+  $ echo '[' >"$CONFIG/config.edn"
   $ release "$version"
   $ herd self-update
   Downloading file://$ROOT/api/latest
   herd \S+ is already the latest release (re)
-  $ rm "$CONFIG/config.jdn"
+  $ rm "$CONFIG/config.edn"
 
 curl shows a progress meter when it downloads, which varies from run to
 run, so a curl that keeps quiet stands in for it.

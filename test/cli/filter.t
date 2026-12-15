@@ -4,9 +4,9 @@ Filters select repositories by what their entries say.
   $ two_repos
   $ cd "$HOME"
 
-  $ cat >"$CONFIG/config.jdn" <<'EOF'
-  > {:filters {"platform" {:janet (fn [e] (= (e "group") "platform"))}
-  >            "none" {:janet (fn [e] (= (e "group") "none"))}}}
+  $ cat >"$CONFIG/config.edn" <<'EOF'
+  > {:filters {"platform" {:clj (fn [e] (= (e "group") "platform"))}
+  >            "none" {:clj (fn [e] (= (e "group") "none"))}}}
   > EOF
 
   $ herd list -f platform
@@ -53,8 +53,8 @@ clone takes a filter that narrows the lists, and leaves the rest uncloned.
 
 A row's :use-filters applies to its own list.
 
-  $ cat >"$CONFIG/config.jdn" <<'EOF'
-  > {:filters {"platform" {:janet (fn [e] (= (e "group") "platform"))}}
+  $ cat >"$CONFIG/config.edn" <<'EOF'
+  > {:filters {"platform" {:clj (fn [e] (= (e "group") "platform"))}}
   >  :checkouts [{:list "repos.json" :use-filters ["platform"]}]}
   > EOF
   $ herd list
@@ -67,28 +67,28 @@ A row's :use-filters applies to its own list.
 and to a row that does not say. A row's own value replaces it, and [] clears
 it.
 
-  $ cat >"$CONFIG/config.jdn" <<'EOF'
-  > {:filters {"platform" {:janet (fn [e] (= (e "group") "platform"))} "web" {:janet (fn [e] (= (e "path") "src/web"))}}
+  $ cat >"$CONFIG/config.edn" <<'EOF'
+  > {:filters {"platform" {:clj (fn [e] (= (e "group") "platform"))} "web" {:clj (fn [e] (= (e "path") "src/web"))}}
   >  :checkout-defaults {:use-filters ["platform"]}}
   > EOF
   $ herd list
   ok\t$ROOT/home/src/api\t$ROOT/origins/api (esc)
-  $ cat >"$CONFIG/config.jdn" <<'EOF'
-  > {:filters {"platform" {:janet (fn [e] (= (e "group") "platform"))} "web" {:janet (fn [e] (= (e "path") "src/web"))}}
+  $ cat >"$CONFIG/config.edn" <<'EOF'
+  > {:filters {"platform" {:clj (fn [e] (= (e "group") "platform"))} "web" {:clj (fn [e] (= (e "path") "src/web"))}}
   >  :checkout-defaults {:use-filters ["platform"]}
   >  :checkouts [{:list "repos.json"}]}
   > EOF
   $ herd list
   ok\t$ROOT/home/src/api\t$ROOT/origins/api (esc)
-  $ cat >"$CONFIG/config.jdn" <<'EOF'
-  > {:filters {"platform" {:janet (fn [e] (= (e "group") "platform"))} "web" {:janet (fn [e] (= (e "path") "src/web"))}}
+  $ cat >"$CONFIG/config.edn" <<'EOF'
+  > {:filters {"platform" {:clj (fn [e] (= (e "group") "platform"))} "web" {:clj (fn [e] (= (e "path") "src/web"))}}
   >  :checkout-defaults {:use-filters ["platform"]}
   >  :checkouts [{:list "repos.json" :use-filters ["web"]}]}
   > EOF
   $ herd list
   missing\t$ROOT/home/src/web\t$ROOT/origins/web (esc)
-  $ cat >"$CONFIG/config.jdn" <<'EOF'
-  > {:filters {"platform" {:janet (fn [e] (= (e "group") "platform"))}}
+  $ cat >"$CONFIG/config.edn" <<'EOF'
+  > {:filters {"platform" {:clj (fn [e] (= (e "group") "platform"))}}
   >  :checkout-defaults {:use-filters ["platform"]}
   >  :checkouts [{:list "repos.json" :use-filters []}]}
   > EOF
@@ -99,37 +99,37 @@ it.
 A row filter can take arguments, written after a colon as with -f, and "!"
 in front of it excludes.
 
-  $ cat >"$CONFIG/config.jdn" <<'EOF'
-  > {:filters {"group" {:janet (fn [e name] (= (e "group") name))}}
+  $ cat >"$CONFIG/config.edn" <<'EOF'
+  > {:filters {"group" {:clj (fn [e name] (= (e "group") name))}}
   >  :checkouts [{:list "repos.json" :use-filters ["group:platform"]}]}
   > EOF
   $ herd list
   ok\t$ROOT/home/src/api\t$ROOT/origins/api (esc)
-  $ cat >"$CONFIG/config.jdn" <<'EOF'
-  > {:filters {"group" {:janet (fn [e name] (= (e "group") name))}}
+  $ cat >"$CONFIG/config.edn" <<'EOF'
+  > {:filters {"group" {:clj (fn [e name] (= (e "group") name))}}
   >  :checkouts [{:list "repos.json" :use-filters ["!group:platform"]}]}
   > EOF
   $ herd list
   missing\t$ROOT/home/src/web\t$ROOT/origins/web (esc)
-  $ cat >"$CONFIG/config.jdn" <<'EOF'
-  > {:filters {"group" {:janet (fn [e name] (= (e "group") name))}}
+  $ cat >"$CONFIG/config.edn" <<'EOF'
+  > {:filters {"group" {:clj (fn [e name] (= (e "group") name))}}
   >  :checkouts [{:list "repos.json" :use-filters ["group"]}]}
   > EOF
   $ herd list 2>&1 | grep -c 'called with 0 arguments'
   1
 
 A filter that fails is named, with what went wrong. One that is not valid
-Janet, or not a function, is refused in the same way.
+Clojure, or not a function, is refused in the same way.
 
-  $ cat >"$CONFIG/config.jdn" <<'EOF'
-  > {:filters {"boom" {:janet (fn [e] (error "boom"))}
-  >            "broken" {:janet (fn [e] (no-such-function e))}
-  >            "value" {:janet (+ 40 2)}}}
+  $ cat >"$CONFIG/config.edn" <<'EOF'
+  > {:filters {"boom" {:clj (fn [e] (throw (ex-info "boom" {})))}
+  >            "broken" {:clj (fn [e] (no-such-function e))}
+  >            "value" {:clj (+ 40 2)}}}
   > EOF
   $ herd list -f boom
   Configuration error: $ROOT/home/.config/herd/repos.json: filter "boom" failed: boom
   [1]
-  $ herd list -f broken 2>&1 | grep -c 'filter "broken" failed to compile'
+  $ herd list -f broken 2>&1 | grep -c 'filter "broken" failed: UndefinedGlobal: no-such-function'
   1
   $ herd list -f value
   Configuration error: $ROOT/home/.config/herd/repos.json: filter "value" did not evaluate to a function
@@ -144,8 +144,8 @@ Filters run as a pipeline, in the order named.
   > [{"path": "one", "ssh_url": "u", "active": false, "tier": 1},
   >  {"path": "two", "ssh_url": "u", "active": true, "tier": 1}]
   > EOF
-  $ cat >"$CONFIG/config.jdn" <<'EOF'
-  > {:filters {"active" {:janet (fn [e] (e "active"))} "tier" {:janet (fn [e] (= (e "tier") 1))}}}
+  $ cat >"$CONFIG/config.edn" <<'EOF'
+  > {:filters {"active" {:clj (fn [e] (e "active"))} "tier" {:clj (fn [e] (= (e "tier") 1))}}}
   > EOF
   $ herd list -f active -f tier
   missing\t$ROOT/home/two\tu (esc)
@@ -160,8 +160,8 @@ filter removes them; unfiltered, they are errors.
   >  {"path": "org/b", "ssh_url": "b-url", "group": "vendor"},
   >  {"note": "not a repository at all"}]
   > EOF
-  $ cat >"$CONFIG/config.jdn" <<'EOF'
-  > {:filters {"src" {:janet (fn [e] (= (e "group") "src"))} "vendor" {:janet (fn [e] (= (e "group") "vendor"))}}
+  $ cat >"$CONFIG/config.edn" <<'EOF'
+  > {:filters {"src" {:clj (fn [e] (= (e "group") "src"))} "vendor" {:clj (fn [e] (= (e "group") "vendor"))}}
   >  :checkouts [{:list "repos.json" :anchor "src" :use-filters ["src"]}
   >              {:list "repos.json" :anchor "vendor" :use-filters ["vendor"]
   >               :strip-components 1}]}
@@ -171,7 +171,7 @@ filter removes them; unfiltered, they are errors.
   missing\t$ROOT/home/vendor/b\tb-url (esc)
   $ herd list -a -C / -f vendor
   missing\t$ROOT/home/vendor/b\tb-url (esc)
-  $ echo '{:checkouts [{:list "repos.json"}]}' >"$CONFIG/config.jdn"
+  $ echo '{:checkouts [{:list "repos.json"}]}' >"$CONFIG/config.edn"
   $ herd list -a -C /
   Configuration error: $ROOT/home/.config/herd/repos.json: entry 2 needs a string "path"
   [1]
@@ -182,8 +182,8 @@ filter removes them; unfiltered, they are errors.
   > [{"path": "a", "ssh_url": "a-url", "null": 1},
   >  {"path": "b", "ssh_url": "b-url", "group": "drop"}]
   > EOF
-  $ cat >"$CONFIG/config.jdn" <<'EOF'
-  > {:filters {"drop" {:janet (fn [e] (= (e "group") "drop"))}}}
+  $ cat >"$CONFIG/config.edn" <<'EOF'
+  > {:filters {"drop" {:clj (fn [e] (= (e "group") "drop"))}}}
   > EOF
   $ herd list -a -C / -x drop
   missing\t$ROOT/home/a\ta-url (esc)
@@ -198,8 +198,8 @@ A long list is filtered all the same.
   >   }
   >   print "]"
   > }' >"$CONFIG/repos.json"
-  $ cat >"$CONFIG/config.jdn" <<'EOF2'
-  > {:filters {"odd" {:janet (fn [e] (= (e "group") "odd"))} "none" {:janet (fn [e] false)}}}
+  $ cat >"$CONFIG/config.edn" <<'EOF2'
+  > {:filters {"odd" {:clj (fn [e] (= (e "group") "odd"))} "none" {:clj (fn [e] false)}}}
   > EOF2
   $ herd list -a -C / -f odd | wc -l | tr -d ' '
   10000

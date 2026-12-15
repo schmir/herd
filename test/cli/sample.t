@@ -78,7 +78,7 @@ It combines with --limit.
 
 A custom command takes it too, and clone does not.
 
-  $ cat >"$CONFIG/config.jdn" <<'EOF'
+  $ cat >"$CONFIG/config.edn" <<'EOF'
   > {:commands {"where" {:command "pwd" :description "Say where." :show-output "always"}}}
   > EOF
   $ herd where -j 1 --sample 0:9
@@ -88,9 +88,9 @@ A custom command takes it too, and clone does not.
   \xe2\x9c\x93 $ROOT/home/src/delta (esc)
   | $ROOT/home/src/delta
   2 succeeded, 0 failed, 0 skipped, 0 not checked out
-  $ rm "$CONFIG/config.jdn"
+  $ rm "$CONFIG/config.edn"
   $ herd clone --sample 10 2>&1 | head -1
-  usage error: unknown option sample
+  usage error: Unknown option: --sample
 
 A sample that picks nothing says so.
 
@@ -137,11 +137,11 @@ another anchor keeps the repositories it picked.
   https://example.com/beta.git
   https://example.com/delta.git
   https://example.com/epsilon.git
-  $ cat >"$CONFIG/config.jdn" <<'EOF2'
+  $ cat >"$CONFIG/config.edn" <<'EOF2'
   > {:checkout-defaults {:anchor "/elsewhere/deeper"}}
   > EOF2
   $ herd list --sample 10 -a -C / | cut -f3
   https://example.com/beta.git
   https://example.com/delta.git
   https://example.com/epsilon.git
-  $ rm "$CONFIG/config.jdn"
+  $ rm "$CONFIG/config.edn"

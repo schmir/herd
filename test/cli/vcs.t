@@ -13,7 +13,7 @@ repository holds, and a colocated one counts as jj.
   >  {"path": "jj", "ssh_url": "u"},
   >  {"path": "both", "ssh_url": "u"}]
   > EOF
-  $ cat >"$CONFIG/config.jdn" <<'EOF'
+  $ cat >"$CONFIG/config.edn" <<'EOF'
   > {:commands
   >  {"which" {:command-git "echo git" :command-jj "echo jj"
   >            :description "Say which." :show-output "always"}
@@ -129,7 +129,7 @@ forms each expects, and moves the clone into place once it succeeds.
   > [{"path": "git-repo", "ssh_url": "git-url", "vcs": "git"},
   >  {"path": "jj-repo", "ssh_url": "jj-url", "vcs": "jj"}]
   > EOF
-  $ rm "$CONFIG/config.jdn"
+  $ rm "$CONFIG/config.edn"
   $ herd clone -j 1 > /dev/null
   $ sed "s|$ROOT|\$ROOT|" "$ROOT/git.args"
   clone
@@ -155,7 +155,7 @@ and a checkout none of them settles uses git.
   > [{"path": "plain", "ssh_url": "u"},
   >  {"path": "own", "ssh_url": "u", "vcs": "jj"}]
   > EOF
-  $ cat >"$CONFIG/config.jdn" <<'EOF'
+  $ cat >"$CONFIG/config.edn" <<'EOF'
   > {:checkout-defaults {:vcs "jj"}
   >  :checkouts [{:list "repos.json" :anchor "a" :vcs "git"}
   >              {:list "repos.json" :anchor "b"}]}
@@ -170,7 +170,7 @@ and a checkout none of them settles uses git.
   b/plain: jj
   b/own: jj
 
-  $ rm "$CONFIG/config.jdn"
+  $ rm "$CONFIG/config.edn"
   $ rm -f "$ROOT/git.args" "$ROOT/jj.args"
   $ herd clone -C plain > /dev/null
   $ ls "$ROOT" | sed -n 's/\.args$//p'

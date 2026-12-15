@@ -30,20 +30,20 @@ VCS of a row.
   > JSON
   $ herd list -f vcs:git -f 'path:src/p*'
   missing\t$ROOT/home/src/plain\tunused (esc)
-  $ cat >"$CONFIG/config.jdn" <<'JDN'
+  $ cat >"$CONFIG/config.edn" <<'EDN'
   > {:checkout-defaults {:vcs "jj"}}
-  > JDN
+  > EDN
   $ herd list -f vcs:jj -f 'path:src/p*'
   missing\t$ROOT/home/src/plain\tunused (esc)
   $ herd list -f vcs:git -f 'path:src/p*'
   No configured repository is left by filters "vcs:git" and "path:src/p*"
-  $ rm "$CONFIG/config.jdn" "$CONFIG/plain.json"
+  $ rm "$CONFIG/config.edn" "$CONFIG/plain.json"
 
 A user filter of the same name replaces the built-in one.
 
-  $ cat >"$CONFIG/config.jdn" <<'JDN'
-  > {:filters {"vcs" {:janet (fn [entry] false)}}}
-  > JDN
+  $ cat >"$CONFIG/config.edn" <<'EDN'
+  > {:filters {"vcs" {:clj (fn [entry] false)}}}
+  > EDN
   $ herd list -f vcs
   No configured repository is left by filter "vcs"
-  $ rm "$CONFIG/config.jdn"
+  $ rm "$CONFIG/config.edn"

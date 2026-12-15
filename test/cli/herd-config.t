@@ -19,21 +19,21 @@ A directory is read as the configuration directory.
   $ herd list --all-anchors
   missing\t$ROOT/home/src/tool\ttool-url (esc)
 
-A file is read in place of config.jdn, with the lists beside it.
+A file is read in place of config.edn, with the lists beside it.
 
   $ echo '{:checkouts [{:list "repos.json" :anchor "elsewhere"}]}' \
-  >   >work/work.jdn
-  $ export HERD_CONFIG="$ROOT/work/work.jdn"
+  >   >work/work.edn
+  $ export HERD_CONFIG="$ROOT/work/work.edn"
   $ herd list --all-anchors
   missing\t$ROOT/home/elsewhere/src/tool\ttool-url (esc)
 
 A relative one resolves from the working directory, and messages about the
 file name it.
 
-  $ echo '{:checkouts [{:list "gone.json"}]}' >work/work.jdn
-  $ export HERD_CONFIG=work/work.jdn
+  $ echo '{:checkouts [{:list "gone.json"}]}' >work/work.edn
+  $ export HERD_CONFIG=work/work.edn
   $ herd list -C "$HOME"
-  Configuration error: work.jdn: :checkouts reads "gone.json", which is not in the configuration directory
+  Configuration error: work.edn: :checkouts reads "gone.json", which is not in the configuration directory
   [1]
 
 An empty one is no HERD_CONFIG at all.
@@ -53,8 +53,8 @@ One that names nothing is an error, even for --help.
 -c or --config names the configuration on the command line, in place of
 HERD_CONFIG, and takes what HERD_CONFIG takes.
 
-  $ echo '{}' >work/work.jdn
-  $ herd -c work/work.jdn list --all-anchors
+  $ echo '{}' >work/work.edn
+  $ herd -c work/work.edn list --all-anchors
   missing\t$ROOT/home/src/tool\ttool-url (esc)
   $ herd --config="$ROOT/work" list --all-anchors
   missing\t$ROOT/home/src/tool\ttool-url (esc)
@@ -69,9 +69,9 @@ One that names nothing is an error that says where the name came from.
 It belongs to bare herd, before the command.
 
   $ herd list -c work | head -n 1
-  usage error: unknown flag -c
-  $ herd --help | grep -e --config
-   -c, --config PATH                           Read the configuration from PATH, a directory or a settings file, in place of HERD_CONFIG.
+  usage error: Unknown option: -c
+  $ COLUMNS=200 herd --help | grep -e --config
+    -c, --config PATH  Read the configuration from PATH, a directory or a settings file, in place of HERD_CONFIG.
 
 A herd started by a command reads the same configuration, wherever it runs.
 

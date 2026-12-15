@@ -94,7 +94,7 @@ jj. A repository without changes prints nothing.
 A custom command is listed in --help and runs like run, with its own
 default for --show-output.
 
-  $ cat >"$CONFIG/config.jdn" <<'EOF'
+  $ cat >"$CONFIG/config.edn" <<'EOF'
   > {:commands
   >  {"branch" {:command "git rev-parse --abbrev-ref HEAD"
   >             :description "Print the branch."
@@ -119,7 +119,7 @@ Arguments after -- are not herd's: the command gets them as they are, as
 the shell's positional parameters, and one looking like an option is passed
 on.
 
-  $ cat >"$CONFIG/config.jdn" <<'EOF'
+  $ cat >"$CONFIG/config.edn" <<'EOF'
   > {:commands
   >  {"words" {:command "printf '<%s>\\n' first \"$@\""
   >            :description "Print each word."
@@ -134,12 +134,12 @@ on.
   | <>
   1 succeeded, 0 failed, 0 skipped, 0 not checked out
   $ herd words --help | grep Usage
-   Usage: herd words [option] ... [-- ARG...]
+  Usage: herd words [options] [-- ARG...]
 
 Without --, an argument is a mistake.
 
   $ herd words src/web 2>&1 | head -1
-  usage error: could not handle option src/web
+  usage error: Unexpected argument: src/web
 
 A custom command selects as run does: -a looks past the anchors, and -f
 narrows.
@@ -162,7 +162,7 @@ narrows.
 A custom command that does not say keeps quiet on success, and shows a
 failure's output. Any failure among successes fails herd.
 
-  $ cat >"$CONFIG/config.jdn" <<'EOF'
+  $ cat >"$CONFIG/config.edn" <<'EOF'
   > {:commands
   >  {"api-only" {:command "echo \"$HERD_REPO_PATH\"; test \"$HERD_REPO_PATH\" = src/api"
   >               :description "Succeed in src/api."}}}
@@ -175,7 +175,7 @@ failure's output. Any failure among successes fails herd.
 
 A definition of diff or fetch replaces the one herd supplies.
 
-  $ cat >"$CONFIG/config.jdn" <<'EOF'
+  $ cat >"$CONFIG/config.edn" <<'EOF'
   > {:commands
   >  {"diff" {:command "echo my diff" :description "My diff." :show-output "always"}
   >   "fetch" {:command "echo my fetch" :description "My fetch." :show-output "always"}}}
@@ -266,7 +266,7 @@ so nothing runs or fetches there.
 command follows; its program is the command's $0. Checkout filters given
 with -f run in it too.
 
-  $ cat >"$CONFIG/config.jdn" <<'EOF'
+  $ cat >"$CONFIG/config.edn" <<'EOF'
   > {:shell ["bash" "-c"]
   >  :commands
   >  {"shell" {:command "printf '%s %s\\n' \"$0\" \"$1\""

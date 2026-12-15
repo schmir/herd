@@ -46,7 +46,7 @@ HERD_REPO_JSON holds the whole entry, the fields that have no variable too.
 
 A custom command can branch on a field.
 
-  $ cat >"$CONFIG/config.jdn" <<'EOF'
+  $ cat >"$CONFIG/config.edn" <<'EOF'
   > {:commands {"which" {:description "Show the group."
   >            :command "echo $HERD_REPO_RELPATH is $HERD_FIELD_GROUP"}}}
   > EOF
@@ -98,7 +98,7 @@ command for the others still runs, and herd exits with status 1.
   > EOF
   $ herd run -j 1 --show-output always echo ran
   \xe2\x9c\x97 $ROOT/home/src/api (esc)
-  ! HERD_REPO_JSON cannot be written: encode error: numbers must be finite
+  ! HERD_REPO_JSON cannot be written: numbers must be finite
   
   \xe2\x9c\x93 $ROOT/home/src/web (esc)
   | ran

@@ -4,14 +4,14 @@ completed go in COMP_WORDS, and the script leaves its offers in COMPREPLY.
 
   $ command -v bash > /dev/null || exit 80
   $ . "$TESTDIR/setup.sh"
-  $ cat >"$CONFIG/config.jdn" <<'JDN'
+  $ cat >"$CONFIG/config.edn" <<'EDN'
   > {:commands {"greet" {:command "echo hi" :description "Say hi."}}
-  >  :filters {"tier1"  {:janet (fn [e] (= (e "tier") 1))}
-  >            "active" {:janet (fn [e] (e "active"))}
+  >  :filters {"tier1"  {:clj (fn [e] (= (e "tier") 1))}
+  >            "active" {:clj (fn [e] (e "active"))}
   >            "has-readme" {:sh "test -f README.md"}
-  >            "tier2"  {:janet (fn [e] (= (e "tier") 2)) :doc "Repositories of the second tier."}
+  >            "tier2"  {:clj (fn [e] (= (e "tier") 2)) :doc "Repositories of the second tier."}
   >            "has-tests" {:sh "test -d test" :doc "Has a test directory."}}}
-  > JDN
+  > EDN
   $ mkdir -p src/lib
   $ printf '#!/bin/sh\n' >"$ROOT/bin/herd-test-tool"
   $ chmod +x "$ROOT/bin/herd-test-tool"
@@ -77,7 +77,7 @@ after -C, and files after -c. A number has nothing to offer.
   $ bash_offers list -C s
   src
   $ bash_offers -c home/.config/herd/conf
-  home/.config/herd/config.jdn
+  home/.config/herd/config.edn
   $ bash_offers run -j ''
   $ bash_offers run --limit ''
   $ bash_offers list --sample ''

@@ -42,7 +42,7 @@ A :checkouts row anchors its list somewhere else, so the home no longer
 contains the anchor.
 
   $ echo '{:checkouts [{:list "repos.json" :anchor "work"}]}' \
-  >   >"$CONFIG/config.jdn"
+  >   >"$CONFIG/config.edn"
   $ herd list
   No configuration anchor contains $ROOT/home; use -a/--all-anchors to consider every anchor
   $ herd list -C work
@@ -52,7 +52,7 @@ contains the anchor.
 :strip-components drops leading path components before anchoring.
 
   $ echo '{:checkouts [{:list "repos.json" :strip-components 1}]}' \
-  >   >"$CONFIG/config.jdn"
+  >   >"$CONFIG/config.edn"
   $ herd list
   missing\t$ROOT/home/api\t$ROOT/origins/api (esc)
   missing\t$ROOT/home/web\t$ROOT/origins/web (esc)

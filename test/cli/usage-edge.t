@@ -5,28 +5,37 @@ How herd reads its own arguments, at the edges.
 
 The version is asked for by -V or --version, or a run of V in a cluster. A
 cluster with anything else in it, or a name that only starts like --version,
-is a mistake, and after -- there are no options.
+is a mistake, and after -- there are no options. Help wins over -V.
 
   $ herd -VV | grep -c '^herd '
   1
   $ herd -V -V | grep -c '^herd '
   1
-  $ herd -hV | head -1 | cut -c1-12
-  usage: herd 
-  $ herd -Vx | head -1
-  usage error: unknown flag -Vx
-  $ herd --versions | head -1
-  usage error: unknown option versions
+  $ herd -hV | head -1
+  Usage: herd [options] COMMAND [ARGS]...
+  $ herd -Vx
+  usage error: Unknown option: -x
+  [1]
+  $ herd --versions
+  usage error: Unknown option: --versions
+  [1]
   $ herd -- --version
   Unknown command "--version"
   [1]
-  $ herd - | head -1 | cut -c1-12
-  usage: herd 
+  $ herd -
+  Unknown command "-"
+  [1]
 
-What an option takes as its value is not read as an option.
+An option is not read as the value of the option before it.
 
   $ herd list -C -a
-  No repository lists in $ROOT/home/.config/herd
-  $ herd list -f -a
-  "-a" is neither a configured filter nor a command; configured filters are "field", "path", "url", "vcs"
+  usage error: Missing value for option -C
   [1]
+  $ herd list -f -a
+  usage error: Missing value for option -f
+  [1]
+
+A flag before the command of run does not take true or false as its value.
+
+  $ herd run -a true
+  No repository lists in $ROOT/home/.config/herd

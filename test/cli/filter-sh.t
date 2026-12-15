@@ -1,14 +1,14 @@
-Filters can be shell commands as well as Janet functions.
+Filters can be shell commands as well as Clojure functions.
 
   $ . "$TESTDIR/setup.sh"
   $ two_repos
   $ cd "$HOME"
 
 A filter can also be a shell command, and the two kinds mix under -f. The
-Janet ones narrow the lists first, and the commands run in what is left.
+Clojure ones narrow the lists first, and the commands run in what is left.
 
-  $ cat >"$CONFIG/config.jdn" <<'EOF'
-  > {:filters {"platform" {:janet (fn [e] (= (e "group") "platform"))}
+  $ cat >"$CONFIG/config.edn" <<'EOF'
+  > {:filters {"platform" {:clj (fn [e] (= (e "group") "platform"))}
   >            "has-marker" {:sh "test -f marker"}}}
   > EOF
   $ herd clone >/dev/null
@@ -26,7 +26,7 @@ Janet ones narrow the lists first, and the commands run in what is left.
 A named command filter takes arguments after a colon. They are its $1, $2 and
 so on. Here nothing but the first checkout has both files.
 
-  $ cat >"$CONFIG/config.jdn" <<'EOF'
+  $ cat >"$CONFIG/config.edn" <<'EOF'
   > {:filters {"has-file" {:sh "test -f \"$1\" && test -f \"${2:-$1}\""}}}
   > EOF
   $ touch src/api/a src/api/b src/web/a
@@ -47,8 +47,8 @@ arguments on as -f does. Only the second checkout has a file named "a b".
   $ herd list -f 'has-file:a b'
   ok\t$ROOT/home/src/api\t$ROOT/origins/api (esc)
   $ rm "src/web/a b"
-  $ cat >"$CONFIG/config.jdn" <<'EOF'
-  > {:filters {"platform" {:janet (fn [e] (= (e "group") "platform"))}
+  $ cat >"$CONFIG/config.edn" <<'EOF'
+  > {:filters {"platform" {:clj (fn [e] (= (e "group") "platform"))}
   >            "has-marker" {:sh "test -f marker"}}}
   > EOF
   $ rm src/api/a src/api/b src/web/a
@@ -57,12 +57,12 @@ arguments on as -f does. Only the second checkout has a file named "a b".
 list runs the filter commands :jobs at a time. With one, each holds a lock
 the other would fail to take if they overlapped. --dirty runs the same way.
 
-  $ cp "$CONFIG/config.jdn" "$CONFIG/config.jdn.saved"
-  $ echo '{:jobs 1}' >"$CONFIG/config.jdn"
+  $ cp "$CONFIG/config.edn" "$CONFIG/config.edn.saved"
+  $ echo '{:jobs 1}' >"$CONFIG/config.edn"
   $ herd list -f 'mkdir "$HOME/lock" && sleep 0.2 && rmdir "$HOME/lock"'
   ok\t$ROOT/home/src/api\t$ROOT/origins/api (esc)
   ok\t$ROOT/home/src/web\t$ROOT/origins/web (esc)
-  $ mv "$CONFIG/config.jdn.saved" "$CONFIG/config.jdn"
+  $ mv "$CONFIG/config.edn.saved" "$CONFIG/config.edn"
 
 -x keeps the repositories a filter leaves out, of either kind, and of a
 command given in place of a name.
@@ -89,7 +89,7 @@ A shell filter can hold a command for each VCS, as a custom command does with
 :command-git and :command-jj. A repository whose VCS has no command does not
 pass. The command can read HERD_REPO_URL and HERD_REPO_VCS.
 
-  $ cat >"$CONFIG/config.jdn" <<'EOF'
+  $ cat >"$CONFIG/config.edn" <<'EOF'
   > {:filters {"per-vcs" {:sh-git "test -f marker" :sh-jj "false"}
   >            "jj-only" {:sh-jj "true"}
   >            "url" {:sh-git "test \"$HERD_REPO_URL\" = \"$1\""}}}
