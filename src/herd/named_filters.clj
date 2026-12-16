@@ -206,15 +206,11 @@
   After a longer run of colons that run separates them. An empty argument is
   dropped. Return [filter-name arguments], or nil when `name` has no colon."
   [name]
-  (when-let [colon (string/index-of name ":")]
-    (let [n (count name)
-          after (loop [i colon]
-                  (if (and (< i n) (= ":" (subs name i (inc i)))) (recur (inc i)) i))
-          run (subs name colon after)
-          separator (if (= run ":") " " run)]
-      [(subs name 0 colon)
+  (when-let [[_ base run arguments] (re-matches #"(?s)([^:]*)(:+)(.*)" name)]
+    (let [separator (if (= run ":") " " run)]
+      [base
        (filterv (fn [word] (not (empty? word)))
-                (string/split (subs name after) separator))])))
+                (string/split arguments separator))])))
 
 (defn step
   "Make a filter step, {:name :exclude?}. With `exclude?`, the step leaves
