@@ -30,9 +30,7 @@ build:
 # Run the test suite in test/. Some tests run build/herd.
 [group('test')]
 test: build
-    #!/usr/bin/env bash
-    set -uo pipefail
-    echo "All test scripts passed."
+    clozy -I src -I test tools/run_tests.clj
 
 # Name a release binary to test what ships. pytest runs the files in
 # parallel. One test: uv run prysk test/cli/run.t (add -i to accept new output).
