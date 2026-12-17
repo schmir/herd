@@ -17,7 +17,9 @@ To enter the development shell with direnv and
 
 Without Nix, install `just`, `uv`, `clozy` and `jj`, then run
 `just install`. The build uses `clozy build` to pack the program and the
-Clojure compiler into one executable. You do not need a C compiler.
+Clojure compiler into one executable. You do not need a C compiler. Set
+`CLOZY` to the path of a `clozy` binary to use it instead of the one on
+`PATH`.
 
 ## Test
 

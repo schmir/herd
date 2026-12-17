@@ -10,13 +10,16 @@ export HERD_VERSION
 help:
     @just --list
 
+# The clozy binary. Set CLOZY to use another one.
+clozy := env("CLOZY", "clozy")
+
 # The release platforms, as clozy names them.
 all_platforms := "linux-x86_64 linux-aarch64 macos-arm64 macos-x86_64 openbsd-arm64 openbsd-amd64 freebsd-arm64 freebsd-amd64"
 
 # Run the program.
 [group('dev')]
 run *args:
-    clozy -I src src/herd/main.clj  {{ args }}
+    {{ clozy }} -I src src/herd/main.clj  {{ args }}
 
 [doc('Build the standalone executable in build/.')]
 [group('dev')]
@@ -25,12 +28,12 @@ build:
     set -eu
     {{ _SET_HERD_VERSION }}
     mkdir -p build/
-    clozy build src/herd/main.clj -o build/herd --with-compiler -I src
+    {{ clozy }} build src/herd/main.clj -o build/herd --with-compiler -I src
 
 # Run the test suite in test/. Some tests run build/herd.
 [group('test')]
 test: build
-    clozy -I src -I test tools/run_tests.clj
+    {{ clozy }} -I src -I test tools/run_tests.clj
 
 # Name a release binary to test what ships. pytest runs the files in
 # parallel. One test: uv run prysk test/cli/run.t (add -i to accept new output).
@@ -103,7 +106,7 @@ dist:
     for platform in {{ all_platforms }}; do
         echo "== $platform" >&2
         mkdir -p "dist/$platform"
-        clozy build src/herd/main.clj -o "dist/$platform/herd" \
+        {{ clozy }} build src/herd/main.clj -o "dist/$platform/herd" \
             --target "$platform" --with-compiler -I src
     done
 
