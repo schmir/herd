@@ -16,7 +16,7 @@
 
 (def- vcs-command-keys [:sh-git :sh-jj])
 
-(def- filter-keys #{:sh :sh-git :sh-jj :clj :use :doc})
+(def- filter-keys #{:sh :sh-git :sh-jj :clj :use :any :doc})
 
 (defn- form? [value]
   (or (symbol? value) (and (seq? value) (not (empty? value)))))
@@ -24,14 +24,14 @@
 (defn- validate-filter-entry
   "Validate one :filters entry. It is a map that says what it is: {:sh
   command}, {:clj form}, a shell command for each VCS, {:sh-git command
-  :sh-jj command} with either key or both, or {:use steps}, exactly one of
-  them. A command is a non-empty string. The form is Clojure code that the
+  :sh-jj command} with either key or both, {:use steps} or {:any steps},
+  exactly one of them. A command is a non-empty string. The form is Clojure code that the
   settings file holds as data, such as (fn [entry] ...), and not text. It can
   also hold :doc, the one line that completions show for the filter."
   [name entry]
   (let [where (filter-where name)]
     (when-not (map? entry)
-      (u/fail where " needs a map with :sh, :sh-git, :sh-jj, :clj or :use"))
+      (u/fail where " needs a map with :sh, :sh-git, :sh-jj, :clj, :use or :any"))
     (doseq [key (keys entry)]
       (when-not (filter-keys key)
         (u/fail where " has an unknown key " (u/describe key))))
@@ -40,14 +40,16 @@
                    (+ (if (contains? entry :sh) 1 0)
                       (if by-vcs? 1 0)
                       (if (contains? entry :clj) 1 0)
-                      (if (contains? entry :use) 1 0)))
-        (u/fail where " needs exactly one of :sh, :clj, :use, and :sh-git or :sh-jj")))
-    (when (contains? entry :use)
-      (let [steps (:use entry)]
-        (when-not (and (sequential? steps)
-                       (not (empty? steps))
-                       (every? (fn [step] (and (string? step) (not (empty? step)))) steps))
-          (u/fail where " needs a non-empty vector of filter names in :use"))))
+                      (if (contains? entry :use) 1 0)
+                      (if (contains? entry :any) 1 0)))
+        (u/fail where " needs exactly one of :sh, :clj, :use, :any, and :sh-git or :sh-jj")))
+    (doseq [key [:use :any]]
+      (when (contains? entry key)
+        (let [steps (get entry key)]
+          (when-not (and (sequential? steps)
+                         (not (empty? steps))
+                         (every? (fn [step] (and (string? step) (not (empty? step)))) steps))
+            (u/fail where " needs a non-empty vector of filter names in " (u/describe key))))))
     (doseq [key (cons :sh vcs-command-keys)]
       (when (contains? entry key)
         (let [value (get entry key)]
@@ -352,15 +354,17 @@
         (fn [entry] (not (keeps? entry)))
         keeps?))))
 
-(defn use-filter
+(defn- composite-filter
   "A list filter that stands for other list filters, named by the strings
-  `steps`, as :use-filters writes them. It keeps what all of them keep, and
-  takes no arguments. `doc` is the one line that completion shows, or nil."
-  [steps doc]
+  `steps`, as :use-filters writes them. It takes no arguments. `combine` is
+  every? or some: it says whether the filter keeps what all of the steps
+  keep, or what any of them keeps. `separator` is the word that summary puts
+  between the steps. `doc` is the one line that completion shows, or nil."
+  [steps doc combine separator]
   (reify
    protocol/Filter
      (doc-text [_] doc)
-     (summary [_] (or doc (string/join " " steps)))
+     (summary [_] (or doc (string/join separator steps)))
    protocol/ListFilter
      (used-steps [_] steps)
      (entry-keeper [_ name arguments context]
@@ -368,7 +372,19 @@
          (u/fail (filter-where name) " takes no arguments"))
        (let [keepers (mapv (fn [used-step] (step-keeper (:registry context) used-step context))
                            (map row-step steps))]
-         (fn [entry] (every? (fn [keeper] (keeper entry)) keepers))))))
+         (fn [entry] (boolean (combine (fn [keeper] (keeper entry)) keepers)))))))
+
+(defn use-filter
+  "A list filter that keeps what all the list filters named by the strings
+  `steps` keep, and takes no arguments."
+  [steps doc]
+  (composite-filter steps doc every? " "))
+
+(defn any-filter
+  "A list filter that keeps what any of the list filters named by the strings
+  `steps` keeps, and takes no arguments."
+  [steps doc]
+  (composite-filter steps doc some " or "))
 
 (defn- make-filter
   "The filter that the validated :filters `entry` stands for."
@@ -378,6 +394,8 @@
       (function-filter {:form (:clj entry) :doc (:doc entry)})
     (contains? entry :use)
       (use-filter (:use entry) (:doc entry))
+    (contains? entry :any)
+      (any-filter (:any entry) (:doc entry))
     :else
       (stages/shell-filter (or (:sh entry) (select-keys entry vcs-command-keys))
                            (:doc entry))))

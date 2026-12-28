@@ -41,7 +41,7 @@ colon that starts its arguments.
   Configuration error: $ROOT/home/.config/herd/config.edn: filter "a" needs a non-empty string of one line in :doc
   [1]
   $ settings '{:filters {"a" {:doc "Has a."}}}'
-  Configuration error: $ROOT/home/.config/herd/config.edn: filter "a" needs exactly one of :sh, :clj, :use, and :sh-git or :sh-jj
+  Configuration error: $ROOT/home/.config/herd/config.edn: filter "a" needs exactly one of :sh, :clj, :use, :any, and :sh-git or :sh-jj
   [1]
   $ settings '{:filters {"a" {:clj 1}}}'
   Configuration error: $ROOT/home/.config/herd/config.edn: filter "a" needs a Clojure form in :clj, such as (fn [entry] ...), and not a string

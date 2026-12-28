@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- A filter in `:filters` can now be `{:any STEPS}`, which keeps what any of
+  its steps keeps, as `{:use STEPS}` keeps what all of them keep.
 - herd has a new built-in list filter, `sample:SAMPLE`, which picks a
   repeatable share of the repositories by the CRC-32 of their clone URL.
   `--sample SAMPLE` is now short for `-f sample:SAMPLE`. The filter also

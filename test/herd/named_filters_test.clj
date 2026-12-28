@@ -34,7 +34,8 @@
                    {:value (fn [entry name] (= name (get entry "path")))})
           "boom" (named-filters/function-filter
                   {:value (fn [entry] (throw (ex-info "boom" {})))})
-          "api-and-web" (named-filters/use-filter ["named:api" "web"] nil)}))
+          "api-and-web" (named-filters/use-filter ["named:api" "web"] nil)
+          "api-or-web" (named-filters/any-filter ["named:api" "web"] nil)}))
 
 (def entries
   [{"path" "api" "group" "web"}
@@ -98,3 +99,21 @@
     (testing "filters that use each other in a cycle are an error"
       (let [cyclic (named-filters/validate-registry {"a" {:use ["b"]} "b" {:use ["a"]}})]
         (is (thrown? (named-filters/check-uses cyclic)))))))
+
+(deftest any-filter
+  (testing "a filter with :any keeps what one of its steps keeps"
+    (is (= ["api" "site"] (narrowed-paths [] [(named-filters/step "api-or-web")] nil)))
+    (is (= ["db"] (narrowed-paths [] [(named-filters/step "api-or-web" true)] nil))))
+  (testing "its steps are ordinary steps, with exclusions and arguments"
+    (let [registry (assoc registry
+                          "not-db-or-api"
+                          (named-filters/any-filter ["!named:db" "named:api"] nil))]
+      (is (= ["api" "site"]
+             (mapv (fn [entry] (get entry "path"))
+                   (named-filters/narrow registry
+                                         entries
+                                         []
+                                         [(named-filters/step "not-db-or-api")]
+                                         nil))))))
+  (testing "completion shows the steps with or between them"
+    (is (= "named:api or web" (get (named-filters/descriptions registry) "api-or-web")))))

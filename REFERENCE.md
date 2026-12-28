@@ -392,13 +392,23 @@ in order. `-x` on it keeps what the whole run leaves out. It takes no
 arguments of its own. A step names a list filter, built in or defined, and
 not a checkout filter or a shell command. herd raises an error when the
 settings load if a step names an unknown filter, or if filters use each
-other in a cycle. `:use` cannot be combined with `:sh`, `:sh-git`, `:sh-jj`
-or `:clj`. Completion shows the `:doc` of the filter, or its steps without
-one.
+other in a cycle. `:use` cannot be combined with `:sh`, `:sh-git`, `:sh-jj`,
+`:clj` or `:any`. Completion shows the `:doc` of the filter, or its steps
+without one.
 
 ```clojure
 {:filters {"frontends" {:use ["path:**/frontends/**" "!vcs:jj"]
                         :doc "Frontend repositories that use Git"}}}
+```
+
+`{:any STEPS}` is the same, except that the filter keeps what any of its
+steps keeps, and not what all of them keep. It follows the same rules as
+`:use`, and a filter can use another that has `:any`, or the other way
+round. Completion shows its steps with `or` between them.
+
+```clojure
+{:filters {"web" {:any ["path:**/frontends/**" "path:**/web/**"]
+                  :doc "Frontend or web repositories"}}}
 ```
 
 A filter can take arguments, written after a colon: `-f NAME:ARG`. After a

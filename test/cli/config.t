@@ -243,10 +243,10 @@ Filters, and the rows and defaults that name them.
   Configuration error: $ROOT/home/.config/herd/config.edn: :filters must be a map of names to filters
   [1]
   $ settings '{:filters {"active" 1}}'
-  Configuration error: $ROOT/home/.config/herd/config.edn: filter "active" needs a map with :sh, :sh-git, :sh-jj, :clj or :use
+  Configuration error: $ROOT/home/.config/herd/config.edn: filter "active" needs a map with :sh, :sh-git, :sh-jj, :clj, :use or :any
   [1]
   $ settings '{:filters {"active" "[?a]"}}'
-  Configuration error: $ROOT/home/.config/herd/config.edn: filter "active" needs a map with :sh, :sh-git, :sh-jj, :clj or :use
+  Configuration error: $ROOT/home/.config/herd/config.edn: filter "active" needs a map with :sh, :sh-git, :sh-jj, :clj, :use or :any
   [1]
   $ settings '{:checkouts [{:list "repos.json" :use-filters "active"}]}'
   Configuration error: $ROOT/home/.config/herd/config.edn: :checkouts row 0 needs a vector of filter names in :use-filters
@@ -269,10 +269,10 @@ exactly one of them.
 
   $ settings '{:filters {"a" {:clj (fn [e] true)} "b" {:sh "true"}}}'
   $ settings '{:filters {"a" {}}}'
-  Configuration error: $ROOT/home/.config/herd/config.edn: filter "a" needs exactly one of :sh, :clj, :use, and :sh-git or :sh-jj
+  Configuration error: $ROOT/home/.config/herd/config.edn: filter "a" needs exactly one of :sh, :clj, :use, :any, and :sh-git or :sh-jj
   [1]
   $ settings '{:filters {"a" {:clj (fn [e] true) :sh "true"}}}'
-  Configuration error: $ROOT/home/.config/herd/config.edn: filter "a" needs exactly one of :sh, :clj, :use, and :sh-git or :sh-jj
+  Configuration error: $ROOT/home/.config/herd/config.edn: filter "a" needs exactly one of :sh, :clj, :use, :any, and :sh-git or :sh-jj
   [1]
   $ settings '{:filters {"a" {:sh ""}}}'
   Configuration error: $ROOT/home/.config/herd/config.edn: filter "a" needs a non-empty string in :sh
