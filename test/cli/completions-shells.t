@@ -60,6 +60,8 @@ after -C, and files after -c. A number has nothing to offer.
 
   $ bash_offers list -f ''
   active
+  clean
+  dirty
   field
   has-readme
   has-tests

@@ -255,6 +255,8 @@ the filters it can use, and a command that takes no filter lists none.
   $ for command in list run mark; do herd $command --help | sed -n '/Filters:/,$p'; done
   Filters:
     active
+    clean       Checkouts with no changes that nobody has committed
+    dirty       Checkouts with changes that nobody has committed
     field       Repositories with a field that matches the glob: field:KEY=GLOB
     has-readme  Has a README.md.
     path        Repositories whose path matches the glob: path:team/*
@@ -264,6 +266,8 @@ the filters it can use, and a command that takes no filter lists none.
     vcs         Repositories that use the VCS NAME: vcs:git or vcs:jj
   Filters:
     active
+    clean       Checkouts with no changes that nobody has committed
+    dirty       Checkouts with changes that nobody has committed
     field       Repositories with a field that matches the glob: field:KEY=GLOB
     has-readme  Has a README.md.
     path        Repositories whose path matches the glob: path:team/*
@@ -273,6 +277,8 @@ the filters it can use, and a command that takes no filter lists none.
     vcs         Repositories that use the VCS NAME: vcs:git or vcs:jj
   Filters:
     active
+    clean       Checkouts with no changes that nobody has committed
+    dirty       Checkouts with changes that nobody has committed
     field       Repositories with a field that matches the glob: field:KEY=GLOB
     has-readme  Has a README.md.
     path        Repositories whose path matches the glob: path:team/*

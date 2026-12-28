@@ -67,9 +67,11 @@ herd finds them by running the file, which needs no config.edn.
   $ herd list -f web | sed "s|$ROOT|\$ROOT|g"
   missing\t$ROOT/home/src/web\t$ROOT/origins/web (esc)
   $ herd list -f helper
-  "helper" is neither a configured filter nor a command; configured filters are "field", "path", "sample", "url", "vcs", "web"
+  "helper" is neither a configured filter nor a command; configured filters are "clean", "dirty", "field", "path", "sample", "url", "vcs", "web"
   [1]
   $ herd completions filters
+  clean\tCheckouts with no changes that nobody has committed (esc)
+  dirty\tCheckouts with changes that nobody has committed (esc)
   field\tRepositories with a field that matches the glob: field:KEY=GLOB (esc)
   path\tRepositories whose path matches the glob: path:team/* (esc)
   sample\tA stable share by clone URL: sample:PERCENT or sample:LOW:HIGH (esc)
@@ -92,6 +94,8 @@ the data of config.edn, and the filters of both files are known.
   > {:filters {"has-notes" {:sh "test -e NOTES" :doc "Has a NOTES file."}}}
   > EDN
   $ herd completions filters
+  clean\tCheckouts with no changes that nobody has committed (esc)
+  dirty\tCheckouts with changes that nobody has committed (esc)
   field\tRepositories with a field that matches the glob: field:KEY=GLOB (esc)
   has-notes\tHas a NOTES file. (esc)
   path\tRepositories whose path matches the glob: path:team/* (esc)
@@ -113,6 +117,8 @@ them.
   > CLJ
   $ rm "$CONFIG/config.edn"
   $ herd completions filters
+  clean\tCheckouts with no changes that nobody has committed (esc)
+  dirty\tCheckouts with changes that nobody has committed (esc)
   field\tRepositories with a field that matches the glob: field:KEY=GLOB (esc)
   has-marker\tHas NOTES. (esc)
   path\tRepositories whose path matches the glob: path:team/* (esc)
@@ -132,6 +138,8 @@ The data reaches configure, which can keep or replace what it holds.
   >          (merge (settings :filters) {"has-marker" {:sh "test -e MARKER"}})))
   > CLJ
   $ herd completions filters
+  clean\tCheckouts with no changes that nobody has committed (esc)
+  dirty\tCheckouts with changes that nobody has committed (esc)
   field\tRepositories with a field that matches the glob: field:KEY=GLOB (esc)
   has-marker\ttest -e MARKER (esc)
   has-notes\tHas a NOTES file. (esc)
@@ -181,6 +189,8 @@ A shell filter takes the arguments of -f NAME:ARG as $1, $2 and so on, and
   ok\t$ROOT/home/src/api\t$ROOT/origins/api (esc)
   ok\t$ROOT/home/src/web\t$ROOT/origins/web (esc)
   $ herd completions filters
+  clean\tCheckouts with no changes that nobody has committed (esc)
+  dirty\tCheckouts with changes that nobody has committed (esc)
   field\tRepositories with a field that matches the glob: field:KEY=GLOB (esc)
   git?\tIs a Git checkout. (esc)
   has-file\tHas the file NAME. (esc)

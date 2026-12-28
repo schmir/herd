@@ -92,11 +92,26 @@
     (let [bounds (exit-on-error "Invalid --sample: " (fn [] (sample/parse text)))]
       (named-filters/step (str "sample:" (sample/format-sample bounds))))))
 
-(defn- filter-steps
-  "The filter steps given with -f and -x, in the order given, and then the
-  one that --sample stands for."
+(defn- state-step
+  "The filter step that --dirty or --clean stands for, or nil without either.
+  The step says which option it is, for the messages."
   [parsed]
-  (concat (map (fn [[option value]] (named-filters/step value (= :exclude option)))
+  (when (and (:dirty parsed) (:clean parsed))
+    (u/errln "usage error: --dirty and --clean exclude each other")
+    (leave 1))
+  (cond
+    (:dirty parsed)
+      (assoc (named-filters/step "dirty") :flag "--dirty")
+    (:clean parsed)
+      (assoc (named-filters/step "clean") :flag "--clean")))
+
+(defn- filter-steps
+  "The filter steps: the one that --dirty or --clean stands for, the ones
+  given with -f and -x in the order given, and the one that --sample stands
+  for. The state comes first, as it costs the least to ask."
+  [parsed]
+  (concat (when-let [step (state-step parsed)] [step])
+          (map (fn [[option value]] (named-filters/step value (= :exclude option)))
                (arguments/tagged-in-order parsed [:filter :exclude]))
           (when-let [step (sample-step parsed)] [step])))
 
@@ -111,11 +126,7 @@
     :emptied-by-state
     (u/errln "No repository is left of the " (:of reason)
              " selected by "
-             (string/join " and "
-                          (concat (if (:requested-state reason)
-                                    [(str "--" (name (:requested-state reason)))]
-                                    [])
-                                  (:command-flags reason))))
+             (string/join " and " (:command-flags reason)))
     :emptied-by-filters
     (when-not quiet?
       (u/errln "No configured repository is left by "
@@ -212,16 +223,6 @@
    :all-anchors? (:all-anchors parsed)
    :filter-values (filter-steps parsed)})
 
-(defn- state-from-flags [parsed]
-  (when (and (:dirty parsed) (:clean parsed))
-    (u/errln "usage error: --dirty and --clean exclude each other")
-    (leave 1))
-  (cond
-    (:dirty parsed)
-      :dirty
-    (:clean parsed)
-      :clean))
-
 (defn- paged-from-flags [parsed fallback]
   (when (and (:pager parsed) (:no-pager parsed))
     (u/errln "usage error: --pager and --no-pager exclude each other")
@@ -316,8 +317,7 @@
     (when (and (:no-pager parsed) (not (:tree parsed)))
       (u/errln "usage error: --no-pager applies only with --tree")
       (leave 1))
-    (let [requested-state (state-from-flags parsed)
-          picked? (or (:ok parsed) (:not-ok parsed) (:extra parsed))
+    (let [picked? (or (:ok parsed) (:not-ok parsed) (:extra parsed))
           want-ok? (if picked? (:ok parsed) true)
           want-not-ok? (if picked? (:not-ok parsed) true)
           discover? (and picked? (:extra parsed))]
@@ -330,8 +330,7 @@
       (let [show-configured? (or want-ok? want-not-ok?)
             result (select-or-exit
                     (merge (selection-options parsed)
-                           {:requested-state requested-state
-                            :jobs jobs
+                           {:jobs jobs
                             :catalog-only? (not show-configured?)})
                     repository-settings
                     {:unconfigured-ok? discover? :quiet? discover?})
@@ -371,14 +370,13 @@
   `paged?`, the results are shown through the `pager` once the run is over,
   when they are colored for a terminal."
   [command parsed repository-settings pager paged?]
-  (let [requested-state (state-from-flags parsed)
-        paged? (paged-from-flags parsed paged?)
+  (let [paged? (paged-from-flags parsed paged?)
         show-output (show-output-from parsed)
         jobs (jobs-from parsed)
         limit (limit-from parsed)
         repositories (:repositories
                       (select-or-exit (merge (selection-options parsed)
-                                             {:requested-state requested-state :jobs jobs})
+                                             {:jobs jobs})
                                       repository-settings
                                       {}))
         color? (color-output?)

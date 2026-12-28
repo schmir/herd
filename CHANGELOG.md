@@ -8,6 +8,11 @@
   works with `clone` and in `:use-filters`, and `-x sample:SAMPLE` keeps the
   rest. A sample that picks nothing now says
   `No configured repository is left by filter "sample:70:"`.
+- herd has two new built-in checkout filters, `dirty` and `clean`. `--dirty`
+  and `--clean` are now short for `-f dirty` and `-f clean`, and `-x dirty`
+  keeps what is not dirty. A repository that is not checked out is dropped
+  by all of them. The state is now asked in the same pass as the other
+  checkout filters, and before them.
 
 ## 0.7.0 - 2026-12-01
 

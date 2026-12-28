@@ -215,7 +215,11 @@ custom commands, but not `list`.
 `0 <= LOW < HIGH <= 100`. Either range end may be empty, so `:50` means
 `0:50` and `50:` means `50:100`. The CRC-32 of each clone URL determines
 membership, so the same URL is selected consistently across machines.
-`--dirty` and `--clean` cannot be combined.
+`--dirty` and `--clean` cannot be combined. They are short for the built-in
+checkout filters `dirty` and `clean`: `-f dirty` is `--dirty`, and
+`-x dirty` is `--clean`. A repository that is not checked out is neither,
+even with `-x`. Like any checkout filter, they take no arguments here, and
+`clone` and `:use-filters` cannot use them.
 
 Use `--sample` to run a command on a repeatable subset of the selected
 repositories, for example to test a change on part of a large catalog.

@@ -416,8 +416,8 @@ a typo in it.
 
 Commands run after the selection, so the list filters among the `-f` values
 narrow the lists first, in the order written, and the commands then narrow
-what is left, along with `--dirty` and `--clean`. For the same reason only
-the command line can use one: a `:use-filters` in a row or in
+what is left, along with the built-in `dirty` and `clean`. For the same
+reason only the command line can use one: a `:use-filters` in a row or in
 `:checkout-defaults` naming a checkout filter is an error, and so is
 `clone -f` with a command, as clone is what makes the checkouts a command
 would run in. `list` applies them to the configured repositories only, and
@@ -779,7 +779,10 @@ repository is dirty when `git status --porcelain` prints anything, so
 untracked files count; a jj repository is dirty when its working-copy commit
 is not empty. A repository that is not checked out is neither, and asking
 for both flags is a mistake. They apply on top of everything above, and
-`list` leaves the extra repositories it finds on disk alone:
+`list` leaves the extra repositories it finds on disk alone. They are short
+for the built-in checkout filters `dirty` and `clean`, so `-f dirty` is
+`--dirty`, and `-x dirty` is `--clean`. Like any checkout filter, they work
+only on the command line:
 
 ```sh
 herd run --dirty git status --short

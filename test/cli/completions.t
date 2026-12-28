@@ -47,6 +47,8 @@ shows its :doc, or its source or command when it has none.
 
   $ herd completions filters
   active\t(fn [e] (e "active")) (esc)
+  clean\tCheckouts with no changes that nobody has committed (esc)
+  dirty\tCheckouts with changes that nobody has committed (esc)
   field\tRepositories with a field that matches the glob: field:KEY=GLOB (esc)
   has-readme\ttest -f README.md (esc)
   has-tests\tHas a test directory. (esc)

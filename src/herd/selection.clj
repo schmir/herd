@@ -81,22 +81,14 @@
       {:kind :none-beneath-path :at-path (:at-path options)}))
 
 (defn- narrow-by-stages
-  "Keep the `repositories` in the requested state that pass the checkout
-  filter `steps`. An interrupt during a stage ends the selection there.
-  Return {:repositories :interrupted?}."
+  "Keep the `repositories` that pass the checkout filter `steps`. An
+  interrupt during the stage ends the selection there. Return
+  {:repositories :interrupted?}."
   [options repositories steps shell]
   (try
-    (let [by-state
-          (if (:requested-state options)
-            (stages/filter-by-state repositories (:requested-state options) (:jobs options))
-            {:repositories repositories :interrupted? false})]
-      (if (or (:interrupted? by-state) (empty? steps))
-        by-state
-        (stages/filter-by-commands (:repositories by-state)
-                                   steps
-                                   (:jobs options)
-                                   shell
-                                   (:at-path options))))
+    (if (empty? steps)
+      {:repositories repositories :interrupted? false}
+      (stages/filter-by-steps repositories steps (:jobs options) shell (:at-path options)))
     (catch e
       (let [text (u/message e)]
         (throw (ex-info text {:stage-error text}))))))
@@ -141,15 +133,15 @@
                          (why-empty options list-filters settings repositories anchors)
                          {:kind :emptied-by-state
                           :of (count located)
-                          :requested-state (:requested-state options)
                           :command-flags (distinct (map (fn [step]
-                                                          (if (:exclude? step) "-x" "-f"))
+                                                          (or (:flag step)
+                                                              (if (:exclude? step) "-x" "-f")))
                                                         commands))}))})))))
 
 (defn select
   "Select the repositories that `options` ask for from the catalog that
   `settings` describe. `options` holds :at-path, :all-anchors?,
-  :filter-values, :requested-state, :jobs and :catalog-only?."
+  :filter-values, :jobs and :catalog-only?."
   [options settings]
   (let [chosen (resolve-filters (get options :filter-values []) settings)
         directory (or (:directory options) (config/config-directory))

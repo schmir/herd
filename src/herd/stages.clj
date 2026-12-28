@@ -39,12 +39,20 @@
                      (filterv (comp kept :path) repositories))
      :interrupted? (:interrupted? result)}))
 
-(defn filter-by-state
-  "Keep the `repositories` whose state is `state`, :dirty or :clean."
-  [repositories state jobs]
-  (keep-repositories repositories
-                     (fn [repository] (= state (repository-state repository)))
-                     jobs))
+(defn state-filter
+  "A checkout filter that keeps a repository whose working copy is in
+  `state`, :dirty or :clean. A repository with no working copy is in neither.
+  `doc` is the one line that completion shows."
+  [state doc]
+  (reify
+   protocol/Filter
+     (doc-text [_] doc)
+     (summary [_] doc)
+   protocol/CheckoutFilter
+     (repository-keeper [_ name arguments context]
+       (when (seq arguments)
+         (u/fail "filter " (u/describe name) " takes no arguments"))
+       (fn [repository] (= state (repository-state repository))))))
 
 (defn- command-status
   "The exit status of the shell `command` run in the repository. Status 126
@@ -91,7 +99,7 @@
     (and (vcs/detect (:path repository)) (not (keeps? repository)))
     (keeps? repository)))
 
-(defn filter-by-commands
+(defn filter-by-steps
   "Keep the `repositories` that pass every one of the checkout filter
   `steps`, in their order. A step has its filter in :checkout-filter. A step
   is not run once an earlier one failed."

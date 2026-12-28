@@ -73,7 +73,7 @@ A single word that is no program is most likely a mistyped filter name, and
 is said so before anything runs.
 
   $ herd run -f no-such-command-here true
-  "no-such-command-here" is neither a configured filter nor a command; configured filters are "field", "path", "sample", "url", "vcs"
+  "no-such-command-here" is neither a configured filter nor a command; configured filters are "clean", "dirty", "field", "path", "sample", "url", "vcs"
   [1]
 
 A command the shell cannot run is a mistake, not a repository that does not
@@ -112,7 +112,7 @@ name. A name that no filter defines is still a command of its own.
 A word that is neither says which filters there are.
 
   $ herd list -f has-nots
-  "has-nots" is neither a configured filter nor a command; configured filters are "field", "has-notes", "no-notes", "path", "sample", "url", "vcs"
+  "has-nots" is neither a configured filter nor a command; configured filters are "clean", "dirty", "field", "has-notes", "no-notes", "path", "sample", "url", "vcs"
   [1]
 
 clone cannot run commands in checkouts that are not there yet, so it only
@@ -131,9 +131,43 @@ on PATH that nobody may execute is not one.
   $ rm -f "$CONFIG/config.edn"
   $ printf '#!/bin/sh\n' >"$ROOT/bin/not-executable"
   $ herd list -f not-executable
-  "not-executable" is neither a configured filter nor a command; configured filters are "field", "path", "sample", "url", "vcs"
+  "not-executable" is neither a configured filter nor a command; configured filters are "clean", "dirty", "field", "path", "sample", "url", "vcs"
   [1]
   $ chmod +x "$ROOT/bin/not-executable"
   $ herd list -f not-executable
   ok\t$ROOT/home/src/api\t$ROOT/origins/api (esc)
   ok\t$ROOT/home/src/web\t$ROOT/origins/web (esc)
+
+--dirty and --clean are short for the checkout filters dirty and clean. A
+filter can be left out with -x, so -x dirty keeps what is not dirty, as clean
+does.
+
+  $ rm src/web/marker
+  $ herd list -f dirty
+  ok\t$ROOT/home/src/api\t$ROOT/origins/api (esc)
+  $ herd list -f clean
+  ok\t$ROOT/home/src/web\t$ROOT/origins/web (esc)
+  $ herd list -x dirty
+  ok\t$ROOT/home/src/web\t$ROOT/origins/web (esc)
+  $ herd list -x clean
+  ok\t$ROOT/home/src/api\t$ROOT/origins/api (esc)
+  $ herd list -f dirty -f 'test -f notes'
+  ok\t$ROOT/home/src/api\t$ROOT/origins/api (esc)
+
+A repository that is not checked out passes neither, not even with -x.
+
+  $ mv src/web src/web.away
+  $ herd list -f clean
+  No repository is left of the 2 selected by -f
+  $ herd list -x dirty
+  No repository is left of the 2 selected by -x
+  $ herd list -x clean
+  ok\t$ROOT/home/src/api\t$ROOT/origins/api (esc)
+  $ mv src/web.away src/web
+
+They take no arguments, and clone, which has no checkout to ask, cannot use them.
+
+  $ herd list -f dirty:x 2>&1 | head -2
+  Selection error: filter "dirty:x" takes no arguments
+  $ herd clone -f dirty 2>&1 | head -2
+  usage error: clone can only use the list filters in :filters, and "dirty" is not one
