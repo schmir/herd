@@ -3,11 +3,6 @@
   (:require [herd.glob :as glob]
             [herd.util :as u]))
 
-(def default-vcs
-  "The name of the VCS that the row being filtered gives an entry that sets
-  none, or nil. The vcs filter reads it."
-  (atom nil))
-
 (defn- scalar-text
   "The text of `value` when it is a string, number or boolean, else nil."
   [value]
@@ -24,9 +19,12 @@
   replaces the built-in one."
   {"vcs"
    {:doc "Repositories that use the VCS NAME: vcs:git or vcs:jj"
-    :value (fn [entry vcs-name]
+    ; The function takes the context first: {:default-vcs name-or-nil}, the
+    ; VCS that the row gives to an entry that sets none.
+    :context? true
+    :value (fn [context entry vcs-name]
              (let [own (get entry "vcs")]
-               (= vcs-name (if (string? own) own (or @default-vcs "git")))))}
+               (= vcs-name (if (string? own) own (or (:default-vcs context) "git")))))}
 
    "path"
    {:doc "Repositories whose path matches the glob: path:team/*"

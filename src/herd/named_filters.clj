@@ -2,7 +2,6 @@
 (ns herd.named-filters
   (:require [babashka.fs :as fs]
             [clojure.edn :as edn]
-            [herd.builtin-filters :as builtin]
             [herd.util :as u]))
 
 (defn- filter-where [name]
@@ -294,8 +293,9 @@
 
 (defn- predicate-of
   "The function of the filter `filter-name` in `registry`, for the filter
-  `name` as written."
-  [registry filter-name name]
+  `name` as written. A filter that has :context? takes `context` first; the
+  function returned takes the entry and the arguments, as any other does."
+  [registry filter-name name context]
   (let [entry (get registry filter-name)
         predicate (if (contains? entry :value)
                     (:value entry)
@@ -305,66 +305,60 @@
                                           (u/message e)))))]
     (when-not (fn? predicate)
       (u/fail (filter-where name) " did not evaluate to a function"))
-    predicate))
+    (if (:context? entry)
+      (fn [entry & arguments] (apply predicate context entry arguments))
+      predicate)))
 
-(defn apply-clj-filter
-  "Return the repository list `entries` without the entries that the
-  function `predicate` rejects. The function is called with one entry, and
-  then `arguments`. With `exclude?`, it keeps the entries that it rejects.
-  `name` is the filter as written, for error messages."
-  [entries name predicate exclude? arguments]
-  (let [arguments (or arguments [])]
-    (when-not (sequential? entries)
-      (u/fail (filter-where name) " needs a vector of repositories"))
-    (filterv (fn [entry]
-               (let [kept (try (apply predicate entry arguments)
-                               (catch e
-                                 (if (= :ArityMismatch (:error e))
-                                   (u/fail (filter-where name)
-                                           " is called with "
-                                           (count arguments)
-                                           " argument"
-                                           (if (= 1 (count arguments)) "" "s")
-                                           ", but its function takes an entry and"
-                                           " another number of them")
-                                   (u/fail (filter-where name) " failed: " (u/message e)))))]
-                 (if exclude? (not kept) (boolean kept))))
-             entries)))
+(defn- keeps-entry?
+  "Whether the function `predicate`, called with `entry` and then
+  `arguments`, answers with a true value. `name` is the filter as written,
+  for error messages."
+  [predicate name entry arguments]
+  (boolean (try (apply predicate entry arguments)
+                (catch e
+                  (if (= :ArityMismatch (:error e))
+                    (u/fail (filter-where name)
+                            " is called with "
+                            (count arguments)
+                            " argument"
+                            (if (= 1 (count arguments)) "" "s")
+                            ", but its function takes an entry and"
+                            " another number of them")
+                    (u/fail (filter-where name) " failed: " (u/message e)))))))
 
-(defn apply-filters
-  "Return `entries` narrowed by each filter step in `steps`, in order. A step
-  with :exclude? keeps what its filter leaves out. A filter with :use stands
-  for a run of steps, keeps what they all keep, and takes no arguments."
-  [entries steps registry]
-  (reduce (fn [narrowed step]
-            (let [name (or (:filter step) (:name step))
-                  used (get-in registry [name :use])]
-              (if used
-                (do
-                  (when (seq (get step :arguments []))
-                    (u/fail (filter-where (:name step)) " takes no arguments"))
-                  (let [kept (apply-filters narrowed (map row-step used) registry)]
-                    (if (:exclude? step)
-                      (into [] (remove (set kept)) narrowed)
-                      kept)))
-                (apply-clj-filter narrowed
-                                  (:name step)
-                                  (predicate-of registry name (:name step))
-                                  (:exclude? step)
-                                  (:arguments step)))))
-          entries
-          steps))
+(defn- step-keeper
+  "A function of an entry that says whether the filter step `step` keeps it.
+  A filter with :use stands for a run of steps, keeps what they all keep,
+  and takes no arguments. A step with :exclude? keeps what its filter leaves
+  out."
+  [registry step context]
+  (let [name (or (:filter step) (:name step))
+        arguments (get step :arguments [])
+        used (get-in registry [name :use])
+        keeps? (if used
+                 (let [keepers (mapv (fn [used-step] (step-keeper registry used-step context))
+                                     (map row-step used))]
+                   (when (seq arguments)
+                     (u/fail (filter-where (:name step)) " takes no arguments"))
+                   (fn [entry] (every? (fn [keeper] (keeper entry)) keepers)))
+                 (let [predicate (predicate-of registry name (:name step) context)]
+                   (fn [entry] (keeps-entry? predicate (:name step) entry arguments))))]
+    (if (:exclude? step)
+      (fn [entry] (not (keeps? entry)))
+      keeps?)))
 
 (defn narrow
   "Return the repository list `entries` narrowed by the list filter steps of
-  a row, and then by the filter steps given with -f and -x. `default-vcs` is
-  the name of the VCS that the row gives to an entry that sets none, or nil.
-  The vcs filter reads it."
+  a row, and then by the filter steps given with -f and -x. An entry stays
+  when every step keeps it, and a step is not asked once an earlier one
+  rejected the entry. `default-vcs` is the name of the VCS that the row gives
+  to an entry that sets none, or nil. The vcs filter reads it."
   [registry entries row-steps command-line-steps default-vcs]
-  (let [previous @builtin/default-vcs]
-    (reset! builtin/default-vcs default-vcs)
-    (try
-      (apply-filters (apply-filters entries row-steps registry)
-                     command-line-steps
-                     registry)
-      (finally (reset! builtin/default-vcs previous)))))
+  (let [steps (concat row-steps command-line-steps)
+        context {:default-vcs default-vcs}
+        keepers (mapv (fn [step] (step-keeper registry step context)) steps)]
+    (when (and (seq keepers) (not (sequential? entries)))
+      (u/fail (filter-where (:name (first steps))) " needs a vector of repositories"))
+    (if (empty? keepers)
+      entries
+      (filterv (fn [entry] (every? (fn [keeper] (keeper entry)) keepers)) entries))))
