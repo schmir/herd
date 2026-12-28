@@ -18,7 +18,7 @@ repositories by path and clone URL, or an array of them written inline as
 the `:list` of a checkout row. The catalog is built from all of them.
 _Avoid_: Config file, list file
 
-**Settings file**: `config.jdn`, with `config.janet` beside it for Janet
+**Settings file**: `config.edn`, with `config.clj` beside it for Clojure
 filters and a function that changes the settings. It holds the filters,
 `:checkout-defaults`, checkout rows, job count and custom commands. _Avoid_:
 Command config
@@ -28,7 +28,7 @@ Command config
 with `--dirty` and `--clean`. _Avoid_: Status (what is on disk at a
 repository's path: ok, missing or blocked)
 
-**Checkout row**: One entry of `:checkouts` in `config.jdn`: it reads a
+**Checkout row**: One entry of `:checkouts` in `config.edn`: it reads a
 repository list (`:list`) and places it under an anchor, with its own
 filters, stripped path components and repository options. Not a checkout in
 the on-disk sense. _Avoid_: Row, source, mapping
@@ -82,13 +82,13 @@ targeting
 **Filter registry**: The named filters the settings file defines, each a
 list filter or a checkout filter. _Avoid_: Filter table, filter map
 
-**List filter**: A named Janet function of a list entry, and then of the
+**List filter**: A named Clojure function of a list entry, and then of the
 arguments of the call, that narrows a repository list before it is read into
-the catalog. It comes from `:janet` in `config.jdn` or from `define-filter`
-in `config.janet`. _Avoid_: Name filter, Janet filter
+the catalog. It comes from `:clj` in `config.edn` or from `define-filter` in
+`config.clj`. _Avoid_: Name filter, Clojure filter
 
 **Checkout filter**: A filter that decides from a checkout, so it runs in
 each checkout that is there and keeps the repository when it succeeds. It is
 a shell command (`:sh`, or `:sh-git` and `:sh-jj`), named or given with
 `-f`, that exits 0. A repository with no working copy never passes one.
-_Avoid_: Shell filter, sh filter, Janet filter
+_Avoid_: Shell filter, sh filter, Clojure filter

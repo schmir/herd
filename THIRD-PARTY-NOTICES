@@ -8,7 +8,7 @@ Public License 1.0. Its source code is available at that address. The
 license text is in the section of babashka.fs below.
 
 The sections below give the notices of the work that clozy contains. They
-are the file THIRD-PARTY-NOTICES.md of clozy, version 0.1.0-rc1. In them,
+are the file THIRD-PARTY-NOTICES.md of clozy, version 0.1.0-rc2. In them,
 "this repository" means the repository of clozy.
 
 ## babashka.cli

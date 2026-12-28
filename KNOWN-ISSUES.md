@@ -24,14 +24,14 @@ tabs. That is deliberately stable and easy to cut, but it is also everything
 with or which anchor it came from, and a script that wants either has to go
 and look for itself.
 
-The information is already in hand. A resolved repository is a dictionary,
-and the entry it came from is kept whole under `:entry`, so a list whose
-entries carry extra fields produces records carrying those fields:
+The information is already in hand. A resolved repository is a map, and the
+entry it came from is kept whole under `:entry`, so a list whose entries
+carry extra fields produces records carrying those fields:
 
-```janet
-@{:anchors @["/tmp/x"] :anchored-path "a" :clone-url "u"
-  :entry @{"clone_url" "u" "group" "platform" "path" "a" "tier" 3}
-  :path "/tmp/x/a" :vcs :jj}
+```clojure
+{:anchors ["/tmp/x"] :anchored-path "a" :clone-url "u"
+ :entry {"clone_url" "u" "group" "platform" "path" "a" "tier" 3}
+ :path "/tmp/x/a" :vcs :jj}
 ```
 
 `"group"` and `"tier"` came from the JSON file and survived every stage.
@@ -73,18 +73,17 @@ That is the right default — one repository failing is no reason to abandon
 the rest — but there is no way to ask for the other behaviour, and for a
 long `clone` over a bad network it is usually what you want.
 
-This is cheaper than it was. `parallel.janet` already carries a stop flag
-and a worker loop that checks it before claiming the next repository, added
-so that an interrupt could wind a run down; a `--fail-fast` would set the
-same flag from a failed outcome rather than from a signal.
+This is cheaper than it was. `parallel.clj` already carries a stop flag and
+a worker loop that checks it before claiming the next repository, added so
+that an interrupt could wind a run down; a `--fail-fast` would set the same
+flag from a failed outcome rather than from a signal.
 
 ### The progress display cannot be turned off or on
 
-Whether the live block is drawn is decided solely by
-`(default live? (os/isatty stderr))`. There is no `--quiet`, no
-`--no-progress`, and no way to force it when stderr is not a terminal.
-`TERM=dumb` gets the escape sequences like anything else, and `NO_COLOR`
-means nothing here.
+Whether the live block is drawn is decided solely by `(os/tty? 2)`. There is
+no `--quiet`, no `--no-progress`, and no way to force it when stderr is not
+a terminal. `TERM=dumb` gets the escape sequences like anything else, and
+`NO_COLOR` means nothing here.
 
 ### Cloning cannot be tuned
 

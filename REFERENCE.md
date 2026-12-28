@@ -119,7 +119,7 @@ Releases before the first one that has `herd self-update` cannot update
 themselves again, so after installing one of them, download the next release
 from the releases page instead.
 
-`herd self-update` does not read the configuration, so a broken `config.jdn`
+`herd self-update` does not read the configuration, so a broken `config.edn`
 cannot stop it. This holds when `self-update` is the first argument.
 
 A `herd` installed with `uv tool install herd-cli` belongs to uv, so
@@ -231,11 +231,11 @@ The default configuration directory is `$XDG_CONFIG_HOME/herd`, or
 directory or a settings file. `--config PATH` selects the same kinds of
 paths for one invocation. When `PATH` is a settings file, herd reads the
 repository lists from that file's directory. A settings file is named
-`config.jdn`; it uses Janet data notation. It contains data only, and herd
-does not run it as code. A Janet file goes with it, `config.janet`, the same
-name with `.janet` in place of `.jdn`. herd reads both when they are there,
-and either can be left out. A `PATH` that ends in `.janet` names the
-settings file that goes with it.
+`config.edn`; it uses EDN, the data notation of Clojure. It contains data
+only, and herd does not run it as code. A Clojure file goes with it,
+`config.clj`, the same name with `.clj` in place of `.edn`. herd reads both
+when they are there, and either can be left out. A `PATH` that ends in
+`.clj` names the settings file that goes with it.
 
 Use `--version` or `-V` as the first argument to show the version before
 herd reads the configuration. `--licenses` as the first argument works the
@@ -250,9 +250,9 @@ exist; a missing path is a configuration error.
 
 The top-level settings are:
 
-```janet
+```clojure
 {:jobs 6
- :pager "less -FXR"       # false disables paging
+ :pager "less -FXR"       ; false disables paging
  :shell ["sh" "-c"]
  :checkout-defaults {...}
  :checkouts [...]
@@ -260,10 +260,11 @@ The top-level settings are:
  :commands {...}}
 ```
 
-`:jobs` must be a positive integer. `:shell` is a non-empty argument array.
-For a command string, herd builds
-`[;shell command (first shell) ;arguments]`. The program name becomes `$0`,
-and command arguments start at `$1`. The default is `["sh" "-c"]`.
+`:jobs` must be a positive integer. `:shell` is a non-empty vector of
+non-empty strings. For a command string, herd runs the words of `:shell`,
+then the command, then the first word of `:shell`, then the arguments. The
+program name becomes `$0`, and command arguments start at `$1`. The default
+is `["sh" "-c"]`.
 
 ### Repository lists and checkout rows
 
@@ -291,7 +292,7 @@ nor contain a `..` component. An entry can contain both `clone_url` and
 `:checkouts` says where lists are placed. A row can name a file or contain
 an inline array of repository objects:
 
-```janet
+```clojure
 {:checkout-defaults {:anchor "src"
                      :vcs "git"}
  :checkouts [{:list "projects.json"
@@ -321,7 +322,7 @@ with no checkout row then fails with
 gives no anchor also inherits this failure. A row can still place that list
 at its own anchor:
 
-```janet
+```clojure
 {:checkout-defaults {:anchor false}
  :checkouts [{:list "projects.json" :anchor "/srv/repos"}]}
 ```
@@ -349,31 +350,31 @@ fails on it only when its working location is inside the placement's anchor.
 
 ### Filters
 
-`:filters` maps names to a Janet function or a shell command:
+`:filters` maps names to a Clojure function or a shell command:
 
-```janet
-{:filters {"mine" {:janet (fn [entry] (string/has-prefix? "team/" (entry "path")))}
+```clojure
+{:filters {"mine" {:clj (fn [entry] (string/starts-with? (entry "path") "team/"))}
            "healthy" {:sh "test -f .healthy"}}}
 ```
 
-`{:janet FORM}` defines a list filter. `FORM` is one Janet form, written as
+`{:clj FORM}` defines a list filter. `FORM` is one Clojure form, written as
 data and not as a string, that evaluates to a function. To define what the
 function uses, write `(do (def ...) (fn [entry] ...))`. A string is an
 error. herd calls the function with each entry of the list, as decoded JSON
 with string keys, and keeps the entry when the function answers with a value
 other than `nil` or `false`. A field a list does not carry reads as `nil`.
-The function runs in a fresh Janet environment, and an error it raises fails
-the filter. `{:sh COMMAND}` defines a checkout filter.
-`{:sh-git COMMAND :sh-jj COMMAND}` defines one with a command for each VCS,
-as `:command-git` and `:command-jj` do for a custom command; either key can
-be left out, and a repository whose VCS has no command does not pass. `:sh`
-cannot be combined with them. Every dictionary form can also hold `:doc`, a
-non-empty string of one line. `herd completions filters` prints it in place
-of the form or command, so shell completion shows it. The help of each
-command that takes `-f` ends with the filters that the command can name,
-each with its `:doc`; a filter without one shows its name only. Checkout
-filters run in the checkout and keep repositories for which the command
-succeeds.
+The function is compiled in a file of its own, so it cannot reach the
+bindings of herd, and an error it raises fails the filter. `{:sh COMMAND}`
+defines a checkout filter. `{:sh-git COMMAND :sh-jj COMMAND}` defines one
+with a command for each VCS, as `:command-git` and `:command-jj` do for a
+custom command; either key can be left out, and a repository whose VCS has
+no command does not pass. `:sh` cannot be combined with them. Every
+dictionary form can also hold `:doc`, a non-empty string of one line.
+`herd completions filters` prints it in place of the form or command, so
+shell completion shows it. The help of each command that takes `-f` ends
+with the filters that the command can name, each with its `:doc`; a filter
+without one shows its name only. Checkout filters run in the checkout and
+keep repositories for which the command succeeds.
 
 `{:use STEPS}` defines a list filter in terms of other list filters. `STEPS`
 is a non-empty array of strings, written as `:use-filters` writes them: a
@@ -384,10 +385,10 @@ arguments of its own. A step names a list filter, built in or defined, and
 not a checkout filter or a shell command. herd raises an error when the
 settings load if a step names an unknown filter, or if filters use each
 other in a cycle. `:use` cannot be combined with `:sh`, `:sh-git`, `:sh-jj`
-or `:janet`. Completion shows the `:doc` of the filter, or its steps without
+or `:clj`. Completion shows the `:doc` of the filter, or its steps without
 one.
 
-```janet
+```clojure
 {:filters {"frontends" {:use ["path:**/frontends/**" "!vcs:jj"]
                         :doc "Frontend repositories that use Git"}}}
 ```
@@ -427,14 +428,14 @@ dropped. `clone` rejects `-x` with a checkout filter or command, as it does
 
 herd has these list filters without any settings. They read the entries of
 the repository lists. A filter of the same name in `:filters` or in
-`config.janet` replaces the built-in one. They take their arguments as
-above. A GLOB is a pattern that must match the whole value. In it, `*`
-matches any run of characters but `/`, and `?` matches one character but
-`/`. `**` matches any run of characters, `/` included. `**/` does so too,
-and also matches nothing, so `**/api` matches `api`, `team/api` and
-`a/b/api`. `team/**` matches everything below `team/`. A backslash makes the
-next character match as itself. herd does not know what a field holds, so
-every filter uses these rules. To match a URL, write `**` where the URL has
+`config.clj` replaces the built-in one. They take their arguments as above.
+A GLOB is a pattern that must match the whole value. In it, `*` matches any
+run of characters but `/`, and `?` matches one character but `/`. `**`
+matches any run of characters, `/` included. `**/` does so too, and also
+matches nothing, so `**/api` matches `api`, `team/api` and `a/b/api`.
+`team/**` matches everything below `team/`. A backslash makes the next
+character match as itself. herd does not know what a field holds, so every
+filter uses these rules. To match a URL, write `**` where the URL has
 slashes, as in `url:**github.com/acme/*`.
 
 | Filter           | Keeps the repositories that                                             |
@@ -444,10 +445,10 @@ slashes, as in `url:**github.com/acme/*`.
 | `url:GLOB`       | have a `clone_url` or `ssh_url` that matches GLOB                       |
 | `field:KEY=GLOB` | have a field KEY, a string, number or boolean, that matches GLOB        |
 
-A Janet file, `config.janet`, beside `config.jdn` can define list filters
+A Clojure file, `config.clj`, beside `config.edn` can define list filters
 without an entry in `:filters`, with `define-filter`:
 
-```janet
+```clojure
 (define-filter web
   "Keep the web repository."
   [entry]
@@ -458,52 +459,51 @@ The form is `(define-filter NAME [DOCSTRING] PARAMS BODY...)`. It defines
 the filter `NAME` as a list filter, as above, from a function of `PARAMS`.
 herd finds the filters by running the file, so its top-level code runs on
 every command. The first line of the docstring is the `:doc` of the filter.
-The file can hold other definitions for the filters to use. `define-filter`
-is also available in `:janet` forms. A name defined both here and in
-`:filters` is an error.
+The file can hold other definitions for the filters to use. A name defined
+both here and in `:filters` is an error.
 
 The file can also define a function `configure`, which herd calls once with
-the data of `config.jdn`, or with an empty dictionary without that file.
-What it returns is the settings, the same dictionary as `config.jdn` holds,
-so it can change or compute them:
+the data of `config.edn`, or with an empty map without that file. What it
+returns is the settings, the same map as `config.edn` holds, so it can
+change or compute them:
 
-```janet
+```clojure
 (defn configure [settings]
-  (merge settings {:jobs (length (os/dir "/srv"))}))
+  (merge settings {:jobs (count (os/list-dir "/srv"))}))
 ```
 
 A `configure` can look at the machine it runs on. This one leaves out the
-checkout rows whose anchor directory is not there, so one `config.jdn`
-serves several machines. A relative anchor is below the home directory, and
-`os/stat` answers nil for a path that does not exist:
+checkout rows whose anchor directory is not there, so one `config.edn`
+serves several machines. A relative anchor is below the home directory:
 
-```janet
+```clojure
+(require '[babashka.fs :as fs])
+
 (defn configure [settings]
-  (def home (os/getenv "HOME"))
-  (defn directory [anchor]
-    (cond
-      (string/has-prefix? "/" anchor) anchor
-      (string/has-prefix? "~/" anchor) (string home (string/slice anchor 1))
-      (string home "/" anchor)))
-  (defn present? [row]
-    (def anchor (row :anchor))
-    (or (not (string? anchor))
-        (= :directory (os/stat (directory anchor) :mode))))
-  (put (merge settings) :checkouts
-       (filter present? (get settings :checkouts []))))
+  (let [home (getenv "HOME")
+        directory (fn [anchor]
+                    (cond
+                      (string/starts-with? anchor "/") anchor
+                      (string/starts-with? anchor "~/") (str home (subs anchor 1))
+                      :else (str home "/" anchor)))
+        present? (fn [row]
+                   (let [anchor (:anchor row)]
+                     (or (not (string? anchor))
+                         (fs/directory? (directory anchor)))))]
+    (assoc settings :checkouts (filterv present? (get settings :checkouts [])))))
 ```
 
-The dictionary is evaluated, so a `:janet` form in it needs a quote,
+The map is evaluated, so a `:clj` form in it needs a quote,
 `'(fn [entry] ...)`, but `define-filter` is simpler. Without `configure`,
 the settings are the data. A mistake in the settings is named with the file
-that holds them: `config.janet` with `configure`, `config.jdn` without.
+that holds them: `config.clj` with `configure`, `config.edn` without.
 
 ### Custom commands
 
 `:commands` adds subcommands. A definition needs a description and either
 one common command or VCS-specific commands:
 
-```janet
+```clojure
 {:commands {"test" {:command "make test"
                      :description "Run the test suite."
                      :show-output "on-failure"
@@ -528,7 +528,7 @@ Arguments for a custom command come after `--`:
 
 Example:
 
-```janet
+```clojure
 {:commands {"say" {:command "printf '<%s>\\n' \"$@\""
                     :description "Print command arguments."
                     :show-output "always"}}}
