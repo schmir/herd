@@ -18,8 +18,8 @@
 
 (defn- command-filter-call [registry name]
   (when-let [[base arguments] (named-filters/split-call name)]
-    (when-let [command (named-filters/checkout-filter-command registry base)]
-      [command arguments])))
+    (when (named-filters/checkout-filter? registry base)
+      [(get registry base) arguments])))
 
 (defn- list-filter-call [registry name]
   (when-let [[base arguments] (named-filters/split-call name)]
@@ -28,14 +28,15 @@
 
 (defn resolve-filters
   "Give each of the filter steps from -f and -x its :kind, in the order
-  given: :list for a list filter, :checkout with a :command for a checkout
-  filter or a shell command, and :mistyped for a name that is neither a
-  filter nor a command."
+  given: :list for a list filter, :checkout with a :checkout-filter for a
+  checkout filter or a shell command, and :mistyped for a name that is
+  neither a filter nor a command."
   [steps settings]
   (let [registry (get settings :filters {})]
     (mapv (fn [step]
             (let [name (:name step)
-                  command (named-filters/checkout-filter-command registry name)
+                  command (when (named-filters/checkout-filter? registry name)
+                            (get registry name))
                   call (when (nil? command) (command-filter-call registry name))
                   list-call (list-filter-call registry name)]
               (cond
@@ -44,11 +45,15 @@
                 list-call
                   (assoc step :kind :list :filter (list-call 0) :arguments (list-call 1))
                 call
-                  (assoc step :kind :checkout :command (call 0) :arguments (call 1))
+                  (assoc step :kind :checkout :checkout-filter (call 0) :arguments (call 1))
                 (and (nil? command) (mistyped? name))
                   (assoc step :kind :mistyped)
                 :else
-                  (assoc step :kind :checkout :command (or command name)))))
+                  (assoc step
+                         :kind
+                           :checkout
+                         :checkout-filter
+                           (or command (stages/shell-filter name nil))))))
           steps)))
 
 (defn- steps-of-kind [steps kind]

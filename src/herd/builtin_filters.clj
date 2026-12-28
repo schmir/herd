@@ -1,6 +1,7 @@
 ; The filters that herd has without any settings.
 (ns herd.builtin-filters
   (:require [herd.glob :as glob]
+            [herd.named-filters :as named-filters]
             [herd.util :as u]))
 
 (defn- scalar-text
@@ -14,34 +15,35 @@
     [(subs text 0 at) (subs text (inc at))]))
 
 (def registry
-  "The built-in filters, as registry entries. Each is a list filter, with its
-  function in :value. A filter of the same name in the settings of the user
-  replaces the built-in one."
-  {"vcs"
-   {:doc "Repositories that use the VCS NAME: vcs:git or vcs:jj"
-    ; The function takes the context first: {:default-vcs name-or-nil}, the
-    ; VCS that the row gives to an entry that sets none.
-    :context? true
-    :value (fn [context entry vcs-name]
-             (let [own (get entry "vcs")]
-               (= vcs-name (if (string? own) own (or (:default-vcs context) "git")))))}
+  "The built-in filters. Each is a list filter. A filter of the same name in
+  the settings of the user replaces the built-in one."
+  (update-vals
+   {"vcs"
+    {:doc "Repositories that use the VCS NAME: vcs:git or vcs:jj"
+     ; The function takes the default VCS first, the VCS that the row gives
+     ; to an entry that sets none, or nil.
+     :context? true
+     :value (fn [default-vcs entry vcs-name]
+              (let [own (get entry "vcs")]
+                (= vcs-name (if (string? own) own (or default-vcs "git")))))}
 
-   "path"
-   {:doc "Repositories whose path matches the glob: path:team/*"
-    :value (fn [entry pattern] (glob/match? pattern (str (get entry "path" ""))))}
+    "path"
+    {:doc "Repositories whose path matches the glob: path:team/*"
+     :value (fn [entry pattern] (glob/match? pattern (str (get entry "path" ""))))}
 
-   "url"
-   {:doc "Repositories with a clone URL that matches the glob: url:**github.com**"
-    :value (fn [entry pattern]
-             (boolean (some (fn [key]
-                              (let [url (get entry key)]
-                                (and (string? url) (glob/match? pattern url))))
-                            ["clone_url" "ssh_url"])))}
+    "url"
+    {:doc "Repositories with a clone URL that matches the glob: url:**github.com**"
+     :value (fn [entry pattern]
+              (boolean (some (fn [key]
+                               (let [url (get entry key)]
+                                 (and (string? url) (glob/match? pattern url))))
+                             ["clone_url" "ssh_url"])))}
 
-   "field"
-   {:doc "Repositories with a field that matches the glob: field:KEY=GLOB"
-    :value (fn [entry pair]
-             (let [[key pattern] (or (split-pair pair) (u/fail "field needs KEY=GLOB"))]
-               (if-let [text (scalar-text (get entry key))]
-                 (glob/match? pattern text)
-                 false)))}})
+    "field"
+    {:doc "Repositories with a field that matches the glob: field:KEY=GLOB"
+     :value (fn [entry pair]
+              (let [[key pattern] (or (split-pair pair) (u/fail "field needs KEY=GLOB"))]
+                (if-let [text (scalar-text (get entry key))]
+                  (glob/match? pattern text)
+                  false)))}}
+   named-filters/function-filter))

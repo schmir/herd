@@ -63,8 +63,12 @@ provides `clozy` and the other tools. Without Nix, install `just`, `uv`,
   filter is a Clojure function of a list entry, from a `:clj` entry or a
   `define-filter` form in the user's `config.clj`. A checkout filter is a
   shell command (`:sh`, or `:sh-git` and `:sh-jj`). Both take the arguments
-  of `-f NAME:ARG`. herd evaluates the user's `config.clj` to find the
-  filters, so its top-level code runs on every command.
+  of `-f NAME:ARG`. The registry maps each name to an object with the
+  protocols of `filter_protocols.clj`: `Filter` (doc and summary),
+  `ListFilter` (a function of one entry) and `CheckoutFilter` (a function of
+  one repository). `named_filters.clj` makes the list filters and
+  `stages.clj` the shell filters. herd evaluates the user's `config.clj` to
+  find the filters, so its top-level code runs on every command.
 - Execution: `run.clj`, `clone.clj`, `survey.clj` and `sample.clj` do the
   per-repository work through `parallel.clj` (job pool with progress display
   and spinner). `process.clj` wraps subprocesses; commands run with `sh -c`,

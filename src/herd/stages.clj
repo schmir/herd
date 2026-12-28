@@ -2,7 +2,8 @@
 ; changes nobody committed, and whether the commands of the checkout filters
 ; succeed in it.
 (ns herd.stages
-  (:require [herd.parallel :as parallel]
+  (:require [herd.filter-protocols :as protocol]
+            [herd.parallel :as parallel]
             [herd.process :as process]
             [herd.run :as run]
             [herd.util :as u]
@@ -66,19 +67,45 @@
     (let [selected (if (map? command) (get command (vcs/filter-key vcs-id)) command)]
       (and selected (zero? (command-status repository selected shell at arguments))))))
 
+(defn shell-filter
+  "A checkout filter that keeps a repository when the shell `command` exits 0
+  in it. A map holds a command for each VCS, by :sh-git and :sh-jj. `doc` is
+  the one line that completion shows, or nil."
+  [command doc]
+  (reify
+   protocol/Filter
+     (doc-text [_] doc)
+     (summary [_]
+       (or doc (if (string? command) command (or (:sh-jj command) (:sh-git command)))))
+   protocol/CheckoutFilter
+     (repository-keeper [_ name arguments context]
+       (fn [repository]
+         (command-matches? repository command (:shell context) (:at context) arguments)))))
+
 (defn- step-matches?
-  "Whether the repository passes the checkout filter step `step`."
-  [repository step shell at]
-  (let [holds? (fn [] (command-matches? repository (:command step) shell at (:arguments step)))]
-    (if (:exclude? step)
-      (and (vcs/detect (:path repository)) (not (holds?)))
-      (holds?))))
+  "Whether the repository passes the checkout filter step `step`, whose
+  filter answers `keeps?`. With -x, a repository with no working copy is
+  still dropped."
+  [repository step keeps?]
+  (if (:exclude? step)
+    (and (vcs/detect (:path repository)) (not (keeps? repository)))
+    (keeps? repository)))
 
 (defn filter-by-commands
   "Keep the `repositories` that pass every one of the checkout filter
-  `steps`, in their order. A step is not run once an earlier one failed."
+  `steps`, in their order. A step has its filter in :checkout-filter. A step
+  is not run once an earlier one failed."
   [repositories steps jobs shell at]
-  (keep-repositories repositories
-                     (fn [repository]
-                       (every? (fn [step] (step-matches? repository step shell at)) steps))
-                     jobs))
+  (let [context {:shell shell :at at}
+        keepers (mapv (fn [step]
+                        [step
+                         (protocol/repository-keeper (:checkout-filter step)
+                                                     (:name step)
+                                                     (get step :arguments [])
+                                                     context)])
+                      steps)]
+    (keep-repositories repositories
+                       (fn [repository]
+                         (every? (fn [[step keeps?]] (step-matches? repository step keeps?))
+                                 keepers))
+                       jobs)))

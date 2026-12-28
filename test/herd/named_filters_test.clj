@@ -28,10 +28,13 @@
 
 (def registry
   (merge builtin-filters/registry
-         {"web" {:value (fn [entry] (= "web" (get entry "group")))}
-          "named" {:value (fn [entry name] (= name (get entry "path")))}
-          "boom" {:value (fn [entry] (throw (ex-info "boom" {})))}
-          "api-and-web" {:use ["named:api" "web"]}}))
+         {"web" (named-filters/function-filter
+                 {:value (fn [entry] (= "web" (get entry "group")))})
+          "named" (named-filters/function-filter
+                   {:value (fn [entry name] (= name (get entry "path")))})
+          "boom" (named-filters/function-filter
+                  {:value (fn [entry] (throw (ex-info "boom" {})))})
+          "api-and-web" (named-filters/use-filter ["named:api" "web"] nil)}))
 
 (def entries
   [{"path" "api" "group" "web"}
@@ -65,3 +68,33 @@
     (is (= ["api" "db"] (narrowed-paths [] [(named-filters/row-step "vcs:git")] nil)))
     (is (= ["site"] (narrowed-paths [] [(named-filters/row-step "vcs:jj")] "git")))
     (is (= ["api" "db" "site"] (narrowed-paths [] [(named-filters/row-step "vcs:jj")] "jj")))))
+
+(def made
+  (named-filters/validate-registry
+   {"mine" {:clj '(fn [entry] true) :doc "Mine."}
+    "healthy" {:sh "test -f .healthy"}
+    "by-vcs" {:sh-git "git status" :sh-jj "jj st"}
+    "both" {:use ["mine" "!web"]}}))
+
+(deftest filter-kinds
+  (let [all (merge registry made)]
+    (testing "a function or :use is a list filter, and a command is a checkout filter"
+      (is (named-filters/list-filter? all "mine"))
+      (is (named-filters/list-filter? all "both"))
+      (is (named-filters/list-filter? all "vcs"))
+      (is (named-filters/checkout-filter? all "healthy"))
+      (is (named-filters/checkout-filter? all "by-vcs")))
+    (testing "no filter is both kinds, and an unknown name is neither"
+      (is (not (named-filters/checkout-filter? all "mine")))
+      (is (not (named-filters/list-filter? all "healthy")))
+      (is (not (named-filters/list-filter? all "nothing")))
+      (is (not (named-filters/checkout-filter? all "nothing"))))
+    (testing "completion shows the :doc, or else what the filter stands for"
+      (let [described (named-filters/descriptions all)]
+        (is (= "Mine." (get described "mine")))
+        (is (= "test -f .healthy" (get described "healthy")))
+        (is (= "jj st" (get described "by-vcs")))
+        (is (= "mine !web" (get described "both")))))
+    (testing "filters that use each other in a cycle are an error"
+      (let [cyclic (named-filters/validate-registry {"a" {:use ["b"]} "b" {:use ["a"]}})]
+        (is (thrown? (named-filters/check-uses cyclic)))))))

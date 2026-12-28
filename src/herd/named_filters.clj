@@ -2,6 +2,8 @@
 (ns herd.named-filters
   (:require [babashka.fs :as fs]
             [clojure.edn :as edn]
+            [herd.filter-protocols :as protocol]
+            [herd.stages :as stages]
             [herd.util :as u]))
 
 (defn- filter-where [name]
@@ -77,16 +79,19 @@
             " contains \":\", which -f reads"
             " as the start of the arguments of a filter")))
 
+(declare make-filter function-filter)
+
 (defn validate-registry
-  "Validate the :filters registry and return it. It maps a filter name to
-  what it stands for, a shell command or a Clojure function."
+  "Validate the :filters registry and return it with each entry made into a
+  filter. The entry says what the filter stands for: a shell command, a
+  Clojure function, or other filters."
   [filters]
   (when-not (map? filters)
     (u/fail ":filters must be a map of names to filters"))
   (doseq [[name entry] filters]
     (check-name name)
     (validate-filter-entry name entry))
-  filters)
+  (update-vals filters make-filter))
 
 (defn- doc-line
   "The first line of the docstring `text`, or nil."
@@ -128,8 +133,7 @@
 (defn load-code-file
   "Load the Clojure file `file`. Return {:configure :filters}: the function
   configure, which the file can define, or nil; and the list filters of the
-  define-filter forms of the file, as registry entries {:file :function
-  :value :doc}, with :value the function."
+  define-filter forms of the file, by name, as filters."
   [file]
   (let [forms (try (edn/read-all (slurp file))
                    (catch e (u/fail (u/message e))))
@@ -142,47 +146,32 @@
     {:configure configure
      :filters (update-vals found
                            (fn [entry]
-                             (assoc entry
-                                    :file file
-                                    :value (get loaded (symbol (:function entry))))))}))
+                             (function-filter {:file file
+                                               :doc (:doc entry)
+                                               :value (get loaded
+                                                           (symbol (:function entry)))})))}))
 
 (defn list-filter?
   "Whether `name` is a list filter in `registry`: one that narrows a list."
   [registry name]
-  (let [entry (get registry name)]
-    (some? (or (get entry :clj) (get entry :value) (get entry :use)))))
+  (satisfies? protocol/ListFilter (get registry name)))
 
-(defn checkout-filter-command
-  "The shell command that the checkout filter `name` stands for, or nil. A
-  filter with a command for each VCS gives a map of them, by the keys :sh-git
-  and :sh-jj."
+(defn checkout-filter?
+  "Whether `name` is a checkout filter in `registry`: one that decides from
+  a working copy."
   [registry name]
-  (let [entry (get registry name)]
-    (or (get entry :sh)
-        (not-empty (select-keys entry vcs-command-keys)))))
+  (satisfies? protocol/CheckoutFilter (get registry name)))
 
 (defn filter-names
   "Every filter name in `registry`, sorted."
   [registry]
   (sort (keys registry)))
 
-(defn doc-of [entry]
-  (when (map? entry) (:doc entry)))
-
 (defn descriptions
   "Each name in `registry` with its :doc, or with the expression or command
   it stands for when it has none."
   [registry]
-  (update-vals registry
-               (fn [entry]
-                 (or (doc-of entry)
-                     (:sh entry)
-                     (:sh-jj entry)
-                     (:sh-git entry)
-                     (when-let [steps (:use entry)] (string/join " " steps))
-                     (when-let [form (:clj entry)]
-                       (string/replace (pr-str form) "\n" " "))
-                     (:file entry)))))
+  (update-vals registry protocol/summary))
 
 (defn help-section
   "The section of a help text that lists the filters `names` of `registry`,
@@ -194,8 +183,8 @@
        "\n"
        (cons "Filters:"
              (map (fn [name]
-                    (if-let [doc-text (doc-of (get registry name))]
-                      (str "  " name (u/repeat-str " " (- (+ 2 width) (count name))) doc-text)
+                    (if-let [text (protocol/doc-text (get registry name))]
+                      (str "  " name (u/repeat-str " " (- (+ 2 width) (count name))) text)
                       (str "  " name)))
                   (sort names)))))))
 
@@ -244,7 +233,7 @@
       (cond
         (list-filter? registry name)
           nil
-        (checkout-filter-command registry name)
+        (checkout-filter? registry name)
           (u/fail where
                   " names the command filter "
                   (u/describe name)
@@ -257,7 +246,10 @@
   (map (fn [written]
          (let [made (row-step written)]
            (or (:filter made) (:name made))))
-       (or (get-in registry [name :use]) [])))
+       (let [found (get registry name)]
+         (if (satisfies? protocol/ListFilter found)
+           (or (protocol/used-steps found) [])
+           []))))
 
 (defn- check-no-cycle [registry name trail]
   (when (some #{name} trail)
@@ -270,8 +262,9 @@
   "Raise unless each :use filter in `registry` names only list filters, and
   none uses itself. Return `registry`."
   [registry]
-  (doseq [[name entry] registry]
-    (when-let [steps (get entry :use)]
+  (doseq [[name found] registry]
+    (when-let [steps (when (satisfies? protocol/ListFilter found)
+                       (protocol/used-steps found))]
       (require-list-filters registry steps (filter-where name))))
   (doseq [name (sort (keys registry))]
     (check-no-cycle registry name []))
@@ -292,21 +285,21 @@
   (memoize compile-form))
 
 (defn- predicate-of
-  "The function of the filter `filter-name` in `registry`, for the filter
-  `name` as written. A filter that has :context? takes `context` first; the
-  function returned takes the entry and the arguments, as any other does."
-  [registry filter-name name context]
-  (let [entry (get registry filter-name)
-        predicate (if (contains? entry :value)
-                    (:value entry)
-                    (try (compiled-form (:clj entry))
+  "The function of the filter with the form `form`, or with the function
+  `value` when `valued?`, for the filter `name` as written. A filter that has
+  `context?` takes `context` first; the function returned takes the entry and
+  the arguments, as any other does."
+  [value valued? form context? name context]
+  (let [predicate (if valued?
+                    value
+                    (try (compiled-form form)
                          (catch e (u/fail (filter-where name)
                                           " failed to compile: "
                                           (u/message e)))))]
     (when-not (fn? predicate)
       (u/fail (filter-where name) " did not evaluate to a function"))
-    (if (:context? entry)
-      (fn [entry & arguments] (apply predicate context entry arguments))
+    (if context?
+      (fn [entry & arguments] (apply predicate (:default-vcs context) entry arguments))
       predicate)))
 
 (defn- keeps-entry?
@@ -326,26 +319,68 @@
                             " another number of them")
                     (u/fail (filter-where name) " failed: " (u/message e)))))))
 
+(defn function-filter
+  "A list filter that calls a Clojure function. `spec` holds the function in
+  :value, or else the :form that evaluates to it; :doc, the one line that
+  completion shows; :file, the file of a function that define-filter made;
+  and :context?, for a function that takes the context first, as the
+  built-in vcs filter does. The context holds :default-vcs."
+  [spec]
+  (let [{:keys [value form doc file context?]} spec
+        valued? (contains? spec :value)]
+    (reify
+     protocol/Filter
+       (doc-text [_] doc)
+       (summary [_]
+         (or doc (when form (string/replace (pr-str form) "\n" " ")) file))
+     protocol/ListFilter
+       (used-steps [_] nil)
+       (entry-keeper [_ name arguments context]
+         (let [predicate (predicate-of value valued? form context? name context)]
+           (fn [entry] (keeps-entry? predicate name entry arguments)))))))
+
 (defn- step-keeper
   "A function of an entry that says whether the filter step `step` keeps it.
-  A filter with :use stands for a run of steps, keeps what they all keep,
-  and takes no arguments. A step with :exclude? keeps what its filter leaves
-  out."
+  A step with :exclude? keeps what its filter leaves out."
   [registry step context]
-  (let [name (or (:filter step) (:name step))
-        arguments (get step :arguments [])
-        used (get-in registry [name :use])
-        keeps? (if used
-                 (let [keepers (mapv (fn [used-step] (step-keeper registry used-step context))
-                                     (map row-step used))]
-                   (when (seq arguments)
-                     (u/fail (filter-where (:name step)) " takes no arguments"))
-                   (fn [entry] (every? (fn [keeper] (keeper entry)) keepers)))
-                 (let [predicate (predicate-of registry name (:name step) context)]
-                   (fn [entry] (keeps-entry? predicate (:name step) entry arguments))))]
-    (if (:exclude? step)
-      (fn [entry] (not (keeps? entry)))
-      keeps?)))
+  (let [filter-name (or (:filter step) (:name step))
+        found (get registry filter-name)]
+    (when-not (satisfies? protocol/ListFilter found)
+      (u/fail (filter-where (:name step)) " is not a list filter"))
+    (let [keeps? (protocol/entry-keeper found (:name step) (get step :arguments []) context)]
+      (if (:exclude? step)
+        (fn [entry] (not (keeps? entry)))
+        keeps?))))
+
+(defn use-filter
+  "A list filter that stands for other list filters, named by the strings
+  `steps`, as :use-filters writes them. It keeps what all of them keep, and
+  takes no arguments. `doc` is the one line that completion shows, or nil."
+  [steps doc]
+  (reify
+   protocol/Filter
+     (doc-text [_] doc)
+     (summary [_] (or doc (string/join " " steps)))
+   protocol/ListFilter
+     (used-steps [_] steps)
+     (entry-keeper [_ name arguments context]
+       (when (seq arguments)
+         (u/fail (filter-where name) " takes no arguments"))
+       (let [keepers (mapv (fn [used-step] (step-keeper (:registry context) used-step context))
+                           (map row-step steps))]
+         (fn [entry] (every? (fn [keeper] (keeper entry)) keepers))))))
+
+(defn- make-filter
+  "The filter that the validated :filters `entry` stands for."
+  [entry]
+  (cond
+    (contains? entry :clj)
+      (function-filter {:form (:clj entry) :doc (:doc entry)})
+    (contains? entry :use)
+      (use-filter (:use entry) (:doc entry))
+    :else
+      (stages/shell-filter (or (:sh entry) (select-keys entry vcs-command-keys))
+                           (:doc entry))))
 
 (defn narrow
   "Return the repository list `entries` narrowed by the list filter steps of
@@ -355,7 +390,7 @@
   to an entry that sets none, or nil. The vcs filter reads it."
   [registry entries row-steps command-line-steps default-vcs]
   (let [steps (concat row-steps command-line-steps)
-        context {:default-vcs default-vcs}
+        context {:registry registry :default-vcs default-vcs}
         keepers (mapv (fn [step] (step-keeper registry step context)) steps)]
     (when (and (seq keepers) (not (sequential? entries)))
       (u/fail (filter-where (:name (first steps))) " needs a vector of repositories"))
