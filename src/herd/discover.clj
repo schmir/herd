@@ -1,6 +1,7 @@
 ; Finding the git and jj repositories that lie below a directory.
 (ns herd.discover
-  (:require [herd.util :as u]
+  (:require [babashka.fs :as fs]
+            [herd.util :as u]
             [herd.vcs :as vcs]))
 
 (defn repository?
@@ -16,14 +17,10 @@
     (sort (keep (fn [name]
                   (when (and (not (markers name))
                              (or hidden? (not (u/starts? name "."))))
-                    (let [child (u/join directory name)
-                          mode (u/lstat-type child)]
-                      (when (or (= :directory mode)
-                                ; stat rejects broken links and targets that
-                                ; are not directories.
-                                (and follow-links?
-                                     (= :link mode)
-                                     (= :directory (u/stat-type child))))
+                    (let [child (str (fs/path directory name))]
+                      ; A link to a directory counts only when links are
+                      ; followed. A broken link never counts.
+                      (when (fs/directory? child {:nofollow-links (not follow-links?)})
                         child))))
                 names))))
 
@@ -32,8 +29,8 @@
   {:path :vcs}. Stop at repositories. :hidden? includes dot directories,
   :follow-links? follows symbolic links, and :max-depth limits the walk."
   [root {:keys [max-depth hidden? follow-links?]}]
-  (let [start (u/abspath root)]
-    (when-not (= :directory (u/stat-type start))
+  (let [start (str (fs/normalize (fs/absolutize root)))]
+    (when-not (fs/directory? start)
       (u/fail root " is not a directory"))
     (loop [stack [[start 0]]
            visited #{}

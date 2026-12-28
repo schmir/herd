@@ -1,6 +1,7 @@
 ; Choosing configured repositories by filesystem location.
 (ns herd.location
-  (:require [herd.util :as u]))
+  (:require [babashka.fs :as fs]
+            [herd.util :as u]))
 
 (defn- trim-slashes
   "Drop trailing slashes, which normalisation keeps but comparison must not."
@@ -13,14 +14,14 @@
   A repository that is not checked out yet keeps the part that does not
   exist."
   [path]
-  (loop [head (trim-slashes (u/abspath path))
+  (loop [head (str (fs/normalize (fs/absolutize path)))
          missing ()]
-    (if (and (not= "/" head) (nil? (u/lstat-type head)))
-      (recur (trim-slashes (u/parent head)) (cons (u/basename head) missing))
+    (if (and (not= "/" head) (not (u/present? head)))
+      (recur (str (fs/parent head)) (cons (fs/file-name head) missing))
       (let [resolved (trim-slashes (try (os/realpath head) (catch e head)))]
         (if (empty? missing)
           resolved
-          (trim-slashes (u/normalize (string/join "/" (cons resolved missing)))))))))
+          (str (fs/normalize (apply fs/path resolved missing))))))))
 
 (defn- caching-resolved-path
   "A function that gives the resolved-path of a path, and asks the

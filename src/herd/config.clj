@@ -17,9 +17,9 @@
   directory under XDG_CONFIG_HOME or HOME, or nil when neither is set."
   []
   (if-let [xdg (getenv "XDG_CONFIG_HOME")]
-    (u/join xdg "herd")
+    (str (fs/path xdg "herd"))
     (when-let [home (getenv "HOME")]
-      (u/join home ".config" "herd"))))
+      (str (fs/path home ".config" "herd")))))
 
 (def settings-file-name
   "File in the configuration directory that holds the settings as EDN."
@@ -51,8 +51,8 @@
                 [])]
     (sort (keep (fn [name]
                   (when (u/ends? name repository-list-suffix)
-                    (let [file (u/join directory name)]
-                      (when (= :file (u/stat-type file)) file))))
+                    (let [file (str (fs/path directory name))]
+                      (when (fs/regular-file? file) file))))
                 names))))
 
 (def checkout-row-keys
@@ -246,7 +246,7 @@
   directory, with its repository options, filter and strip count. Relative
   anchors use HOME, and so does a missing anchor."
   [list-path checkout-rows]
-  (let [name (u/basename list-path)]
+  (let [name (fs/file-name list-path)]
     (mapv (fn [checkout-row]
             (let [anchor (get checkout-row :anchor)
                   resolved
@@ -255,15 +255,17 @@
                       (u/fail "cannot place " name ": the default anchor is disabled")
                     (nil? anchor)
                       (or (getenv "HOME") (u/fail "cannot place " name " without HOME"))
-                    (u/abspath? anchor)
-                      (u/abspath anchor)
+                    (fs/absolute? anchor)
+                      (str (fs/normalize anchor))
                     :else
                       (if-let [home (getenv "HOME")]
-                        (u/abspath (if (home-anchor? anchor)
-                                     (let [rest-text (u/triml-chars (subs anchor 1) "/")]
-                                       (if (empty? rest-text) "." rest-text))
-                                     anchor)
-                                   home)
+                        (str (fs/normalize
+                              (fs/absolutize
+                               (fs/path home
+                                        (if (home-anchor? anchor)
+                                          (let [rest-text (u/triml-chars (subs anchor 1) "/")]
+                                            (if (empty? rest-text) "." rest-text))
+                                          anchor)))))
                         (u/fail "cannot resolve relative anchor for " name " without HOME")))]
               (merge (repository-options checkout-row)
                      {:path resolved
@@ -272,12 +274,12 @@
           checkout-rows)))
 
 (defn- non-empty-parts [path]
-  (filter (fn [c] (not (empty? c))) (u/parts path)))
+  (map str (fs/components path)))
 
 (defn- strip-path-components [listed-path strip-count anchor]
   (if (zero? strip-count)
     listed-path
-    (let [components (non-empty-parts (u/normalize listed-path))]
+    (let [components (non-empty-parts (fs/normalize listed-path))]
       (when (>= strip-count (count components))
         (u/fail "the row anchored at "
                 (u/describe anchor)
@@ -293,7 +295,7 @@
   The caller gives the prefix normalized too, so that it is normalized once
   per placement and not once per entry."
   [listed-path prefix normalized-prefix anchor]
-  (let [normalized (u/normalize listed-path)]
+  (let [normalized (str (fs/normalize listed-path))]
     (when (u/starts? normalized normalized-prefix)
       (let [rest-text (subs normalized (count normalized-prefix))]
         ; Only slashes left means no components.
@@ -321,7 +323,8 @@
          (fn [placement]
            (let [anchor (:path placement)
                  strip (get placement :strip-components 0)
-                 normalized-strip (when (string? strip) (u/normalize strip))
+                 normalized-strip (when (string? strip)
+                                    (str (fs/normalize strip) (when (u/ends? strip "/") "/")))
                  ; Apply options from least to most specific: defaults,
                  ; placement, entry.
                  placement-vcs (get placement :vcs (:vcs checkout/default-repository-options))
@@ -334,7 +337,7 @@
                                    (u/includes? listed "//")
                                    (u/includes? listed "/.")
                                    (u/ends? listed "/"))
-                             (u/abspath listed anchor)
+                             (str (fs/normalize (fs/absolutize (fs/path anchor listed))))
                              (str base "/" listed)))]
              (keep (fn [entry]
                      (when-let [listed-path
@@ -369,11 +372,11 @@
           (u/fail "entry " index " needs a string \"path\""))
         (when (empty? listed-path)
           (u/fail "entry " index " needs a non-empty \"path\""))
-        (when (u/abspath? listed-path)
+        (when (fs/absolute? listed-path)
           (u/fail "entry " index
                   " has an absolute \"path\"; write it"
                   " relative to its anchor"))
-        (when (and (u/includes? listed-path "..") (some #{".."} (u/parts listed-path)))
+        (when (and (u/includes? listed-path "..") (some #{".."} (non-empty-parts listed-path)))
           (u/fail "entry " index " has a \"path\" with a \"..\" component"))
         (let [url-key (checkout/url-key entry)
               url (get entry url-key)]
@@ -465,7 +468,7 @@
                        (:entries @cache))]
     (read-list-entries load-entries
                        list-path
-                       (u/basename list-path)
+                       (fs/file-name list-path)
                        checkout-rows
                        (or filters {})
                        (or names []))))
@@ -579,7 +582,7 @@
   "One broken placement record for each :checkouts row that reads a list
   file which is not among `list-paths`."
   [list-paths settings]
-  (let [present (into #{} (map u/basename) list-paths)
+  (let [present (into #{} (map fs/file-name) list-paths)
         defaults (get settings :checkout-defaults {})]
     (vec (for [row (get settings :checkouts [])
                :let [list-name (:list row)]
@@ -623,7 +626,7 @@
                     (try
                       (read-list-placements list-path
                                             (checkout-rows-for-list settings
-                                                                    (u/basename list-path))
+                                                                    (fs/file-name list-path))
                                             filters
                                             names)
                       (catch e (u/fail list-path ": " (u/message e)))))
@@ -768,15 +771,21 @@
   config.edn with the lists beside it. A name that ends in .clj names the
   settings file that goes with it."
   [named source]
-  (let [target (u/abspath named)]
-    (case (u/stat-type target)
+  (let [target (str (fs/normalize (fs/absolutize named)))]
+    (case (cond
+            (fs/directory? target)
+              :directory
+            (fs/regular-file? target)
+              :file
+            (fs/exists? target)
+              :other)
       :directory {:directory target
-                  :settings-file (u/join target settings-file-name)}
+                  :settings-file (str (fs/path target settings-file-name))}
       :file {:directory (parent-path target)
              :settings-file (let [[base ext] (fs/split-ext target {:ext "clj"})]
                               (if ext (str base ".edn") target))}
       nil (u/fail source " names " target ", which does not exist")
-      (u/fail source " names " target ", which is neither a file nor a directory"))))
+      :other (u/fail source " names " target ", which is neither a file nor a directory"))))
 
 (defn config-location
   "{:directory :settings-file}, as HERD_CONFIG names them, or the default
@@ -786,7 +795,7 @@
     (named-location named "HERD_CONFIG")
     (when-let [directory (default-config-directory)]
       {:directory directory
-       :settings-file (u/join directory settings-file-name)})))
+       :settings-file (str (fs/path directory settings-file-name))})))
 
 (defn use-config
   "Read the configuration `named` from now on, in place of HERD_CONFIG, as
@@ -795,7 +804,7 @@
   (when (empty? named)
     (u/fail "--config names no configuration"))
   (named-location named "--config")
-  (os/setenv "HERD_CONFIG" (u/abspath named)))
+  (os/setenv "HERD_CONFIG" (str (fs/normalize (fs/absolutize named)))))
 
 (defn pin-config
   "Set HERD_CONFIG to the absolute path of the configuration in use, so a
@@ -803,10 +812,10 @@
   []
   (if-let [named (not-empty (getenv "HERD_CONFIG"))]
     (do (named-location named "HERD_CONFIG")
-        (os/setenv "HERD_CONFIG" (u/abspath named)))
+        (os/setenv "HERD_CONFIG" (str (fs/normalize (fs/absolutize named)))))
     (when-let [directory (default-config-directory)]
-      (when (= :directory (u/stat-type directory))
-        (os/setenv "HERD_CONFIG" (u/abspath directory))))))
+      (when (fs/directory? directory)
+        (os/setenv "HERD_CONFIG" (str (fs/normalize (fs/absolutize directory))))))))
 
 (defn config-directory []
   (:directory (config-location)))
@@ -821,13 +830,13 @@
   without the file, and the settings are what it returns. Errors name the
   file that holds the settings."
   [file reserved]
-  (let [data-file (when (and file (u/stat-type file)) file)
-        _ (when (and data-file (not= :file (u/stat-type data-file)))
+  (let [data-file (when (and file (fs/exists? file)) file)
+        _ (when (and data-file (not (fs/regular-file? data-file)))
             (u/fail data-file " is not a file"))
         code-file (when file
                     (let [candidate (code-file-of file)]
-                      (when (u/stat-type candidate) candidate)))
-        _ (when (and code-file (not= :file (u/stat-type code-file)))
+                      (when (fs/exists? candidate) candidate)))
+        _ (when (and code-file (not (fs/regular-file? code-file)))
             (u/fail code-file " is not a file"))
         data (if data-file
                (try (parse-settings-file (slurp data-file))
@@ -835,7 +844,7 @@
                {})
         {configure :configure found :filters}
         (if code-file
-          (try (named-filters/load-code-file (u/abspath code-file))
+          (try (named-filters/load-code-file (str (fs/normalize (fs/absolutize code-file))))
                (catch e (u/fail code-file ": " (u/message e))))
           {:filters {}})
         holder (if configure code-file (or data-file code-file))]
@@ -843,4 +852,4 @@
       (prepare-settings {} reserved nil)
       (let [loaded (try (prepare-settings (if configure (configure data) data) reserved found)
                         (catch e (u/fail holder ": " (u/message e))))]
-        (assoc-in loaded [:settings :file-name] (u/basename holder))))))
+        (assoc-in loaded [:settings :file-name] (fs/file-name holder))))))

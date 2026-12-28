@@ -1,6 +1,7 @@
 ; Running one command in each repository and reporting what it printed.
 (ns herd.run
-  (:require [clojure.data.json :as json]
+  (:require [babashka.fs :as fs]
+            [clojure.data.json :as json]
             [herd.checkout :as checkout]
             [herd.location :as location]
             [herd.parallel :as parallel]
@@ -200,7 +201,10 @@
            {"HERD_REPO_JSON" entry-json
             "HERD_COLOR" (if color? "always" "never")
             "HERD_AT_PATH" resolved-at
-            "HERD_REPO_RELPATH" (u/relpath resolved-at (location/resolved-path (:path repository)))
+            "HERD_REPO_RELPATH" (let [rel (str (fs/relativize resolved-at
+                                                              (location/resolved-path
+                                                               (:path repository))))]
+                                  (if (empty? rel) "." rel))
             "HERD_REPO_ANCHOR" (get-in repository [:anchors 0] "")
             "HERD_REPO_PATH" (get repository :anchored-path (:path repository))
             "HERD_REPO_URL" (get repository :clone-url "")

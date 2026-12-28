@@ -188,9 +188,9 @@
   "Whether `executable` is in a tool environment of uv, which has a
   pyvenv.cfg and a uv-receipt.toml beside its bin directory."
   [executable]
-  (let [environment (u/dirname (u/trimr-chars (u/dirname executable) "/"))]
-    (boolean (and (u/stat-type (u/join environment "pyvenv.cfg"))
-                  (u/stat-type (u/join environment "uv-receipt.toml"))))))
+  (let [environment (fs/parent (fs/parent executable))]
+    (boolean (and (fs/exists? (fs/path environment "pyvenv.cfg"))
+                  (fs/exists? (fs/path environment "uv-receipt.toml"))))))
 
 (defn- update-from-release
   [current-version executable version report]
@@ -219,13 +219,13 @@
           (when-not (string? (get assets n))
             (u/fail "release " tag " has no " n)))
         ; Staged beside the executable, so the rename stays on one file system.
-        (let [staging (u/join (u/dirname executable) (str ".herd-update-" (os/pid)))]
+        (let [staging (str (fs/path (fs/parent executable) (str ".herd-update-" (os/pid))))]
           (os/rm-rf staging)
           (try (os/mkdir staging)
-               (catch e (u/fail "cannot write to " (u/dirname executable) ": " (u/message e))))
+               (catch e (u/fail "cannot write to " (fs/parent executable) ": " (u/message e))))
           (try
-            (let [archive-path (u/join staging archive)
-                  sums-path (u/join staging sums)]
+            (let [archive-path (str (fs/path staging archive))
+                  sums-path (str (fs/path staging sums))]
               (u/errln "Downloading " (get assets sums))
               (download (get assets sums) sums-path false)
               (u/errln "Downloading " (get assets archive))
@@ -245,8 +245,8 @@
                 (run-program (str "unpacking " archive)
                              [(program "tar") "-xzf" archive-path "-C" staging member]
                              nil)
-                (let [unpacked (u/join staging member)]
-                  (when-not (= :file (u/lstat-type unpacked))
+                (let [unpacked (str (fs/path staging member))]
+                  (when-not (fs/regular-file? unpacked {:nofollow-links true})
                     (u/fail archive " holds no herd executable"))
                   (os/chmod unpacked "755")
                   ; A binary that does not run here is caught before it

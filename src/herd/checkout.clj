@@ -1,6 +1,7 @@
 ; The checkout a repository is given: what chooses one, and what is on disk.
 (ns herd.checkout
-  (:require [herd.util :as u]
+  (:require [babashka.fs :as fs]
+            [herd.util :as u]
             [herd.vcs :as vcs]))
 
 (def url-keys
@@ -50,11 +51,11 @@
   (cond
     ; lstat, since stat reads a dangling link as nothing at all, though the
     ; link itself is in the way.
-    (nil? (u/lstat-type path))
+    (not (u/present? path))
       true
     ; A directory that cannot be read may hold anything, so clone must not
     ; fill it.
-    (= :directory (u/stat-type path))
+    (fs/directory? path)
       (empty? (try (os/list-dir path) (catch e [nil])))
     :else
       false))

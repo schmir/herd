@@ -12,7 +12,7 @@
   "Where a clone of `target` is written before it is moved into place: a
   hidden sibling, so the move stays on one file system."
   [target]
-  (u/join (u/dirname target) (str ".herd-clone-" (u/basename target))))
+  (str (fs/path (fs/parent target) (str ".herd-clone-" (fs/file-name target)))))
 
 (defn- clone-into-place
   "Run the clone command for a staging path beside `path`, and move the
@@ -20,7 +20,7 @@
   finished clone. A failed move is a nonzero status."
   [make-clone-command path]
   ; A link to an empty directory is filled through, and the link is kept.
-  (let [target (if (= :link (u/lstat-type path)) (os/realpath path) path)
+  (let [target (if (fs/sym-link? path) (os/realpath path) path)
         staging (staging-path target)]
     ; What a crashed clone left behind, which the VCS would refuse.
     (os/rm-rf staging)

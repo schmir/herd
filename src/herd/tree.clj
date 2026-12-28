@@ -2,7 +2,8 @@
 ; directories its repository lists are placed at, marked with the lists, and
 ; the repositories checked out beneath them.
 (ns herd.tree
-  (:require [herd.config :as config]
+  (:require [babashka.fs :as fs]
+            [herd.config :as config]
             [herd.named-filters :as named-filters]
             [herd.util :as u]))
 
@@ -52,7 +53,7 @@
   [settings list-paths]
   (into []
         (keep (fn [list-path]
-                (let [list-name (u/basename list-path)]
+                (let [list-name (fs/file-name list-path)]
                   (when (config/list-ignored? settings list-name)
                     {:label list-name
                      :note " (ignored: no :checkouts row places it)"

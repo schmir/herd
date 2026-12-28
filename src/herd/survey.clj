@@ -1,6 +1,7 @@
 ; Comparing the configured repositories with the ones on disk.
 (ns herd.survey
-  (:require [herd.discover :as discover]
+  (:require [babashka.fs :as fs]
+            [herd.discover :as discover]
             [herd.location :as location]
             [herd.util :as u]
             [herd.vcs :as vcs]))
@@ -9,13 +10,14 @@
   "The directory that a discovery from `at-path` starts at: the innermost
   repository that contains `at-path`, or `at-path` itself."
   [at-path]
-  (loop [directory (u/abspath at-path)]
-    (let [parent (u/parent directory)]
+  (loop [directory (str (fs/normalize (fs/absolutize at-path)))]
+    (let [parent (some-> (fs/parent directory)
+                         str)]
       (cond
         (discover/repository? directory)
           directory
-        (or (empty? parent) (= parent directory))
-          (u/abspath at-path)
+        (nil? parent)
+          (str (fs/normalize (fs/absolutize at-path)))
         :else
           (recur parent)))))
 

@@ -63,7 +63,7 @@
   "The VCS whose marker is in `directory`, or nil. A .git marker can be a
   file or a directory."
   [directory]
-  (first (filter (fn [id] (u/lstat-type (u/join directory (marker id)))) ids)))
+  (first (filter (fn [id] (u/present? (fs/path directory (marker id)))) ids)))
 
 (defn command-key
   "The key of a custom command that holds its command for the VCS `id`."

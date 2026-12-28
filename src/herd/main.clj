@@ -1,6 +1,7 @@
 ; The herd command line: argument parsing and the subcommands.
 (ns herd.main
   (:require [babashka.cli :as cli]
+            [babashka.fs :as fs]
             [herd.arguments :as arguments]
             [herd.checkout :as checkout]
             [herd.clone :as clone]
@@ -293,7 +294,7 @@
                              [:catalog :repositories]))
         root (survey/discover-root (:at parsed))
         ; A path that is not a directory has nothing beneath it to discover.
-        discovered (if (= :directory (u/stat-type root))
+        discovered (if (fs/directory? root)
                      (discover/find-repositories root
                                                  {:max-depth max-depth
                                                   :hidden? (:hidden parsed)
@@ -489,7 +490,7 @@
                      (let [executable (self-update/own-executable)]
                        ; Run from source, the executable is clozy, which is
                        ; not for herd to replace.
-                       (when (u/starts? (u/basename executable) "clozy")
+                       (when (u/starts? (fs/file-name executable) "clozy")
                          (u/fail "herd is running from source under " executable))
                        (self-update/update-executable version executable (first remaining)))))))
 

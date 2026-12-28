@@ -5,6 +5,7 @@
 ; With -v, it lists each test file and the tests that the file defines.
 (ns run-tests
   (:require [babashka.cli :as cli]
+            [babashka.fs :as fs]
             [clojure.string :as string]
             [clojure.test :as t]
             [herd.util :as u]))
@@ -13,9 +14,9 @@
   "The sorted paths below `directory` of the files that end in _test.clj."
   [directory]
   (mapcat (fn [name]
-            (let [path (u/join directory name)]
+            (let [path (str (fs/path directory name))]
               (cond
-                (= :directory (u/stat-type path))
+                (fs/directory? path)
                   (test-files path)
                 (u/ends? name "_test.clj")
                   [path]
