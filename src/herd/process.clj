@@ -1,6 +1,8 @@
 ; Running a subprocess and collecting what it did.
 (ns herd.process
-  (:require [herd.util :as u]))
+  (:require [babashka.fs :as fs]
+            [clozy.process :as process]
+            [herd.util :as u]))
 
 (def- no-prompts
   "The environment that makes Git and ssh fail rather than ask. Closing
@@ -22,43 +24,6 @@
   ([signal]
    (doseq [pid @running]
      (os/kill (- pid) signal))))
-
-(defn- drain
-  "Read the descriptor `fd` to the end and return the text."
-  [fd]
-  (loop [chunks []]
-    (let [r (os/read-fd fd)]
-      (cond
-        (nil? r)
-          (string/join chunks)
-        (= r :again)
-          (do (wait-fd fd 1) (recur chunks))
-        :else
-          (recur (conj chunks r))))))
-
-(defn- feed
-  "Write `text` to the pipe `fd` and close it. A reader that stops early is
-  not an error."
-  [fd text]
-  (loop [offset 0]
-    (let [r (os/write-fd fd text offset)]
-      (cond
-        (= r :again)
-          (do (wait-fd fd 2) (recur offset))
-        (int? r)
-          (recur r)
-        :else
-          nil)))
-  (os/close-fd fd))
-
-(defn- wait-exit
-  "Wait for the child `pid` to end and return its status."
-  [pid]
-  (loop [delay 1]
-    (let [status (os/wait-pid pid)]
-      (if (nil? status)
-        (do (sleep delay) (recur (min 20 (* 2 delay))))
-        status))))
 
 (defn- start-failure
   "The result a shell gives for a program it cannot start: status 127 or
@@ -104,35 +69,25 @@
                            (remove (fn [[_ v]] (or (false? v) (nil? v))))
                            (merge base added)))]
      (when cwd
-       (let [kind (u/stat-type cwd)]
-         (cond
-           (nil? kind)
-             (u/fail cwd ": No such file or directory")
-           (not= :directory kind)
-             (u/fail cwd ": Not a directory"))))
-     (let [child (try
-                   (os/spawn (vec args)
-                             {:env child-env
-                              :cwd cwd
-                              :in (if (string? input) :pipe nil)})
+       (cond
+         (not (fs/exists? cwd))
+           (u/fail cwd ": No such file or directory")
+         (not (fs/directory? cwd))
+           (u/fail cwd ": Not a directory")))
+     (let [opts {:env child-env
+                 :cwd cwd
+                 :in (when (string? input) input)}
+           child (try
+                   (process/start (vec args) opts)
                    (catch e {:failed e}))]
        (if (:failed child)
          (start-failure (first args) (:failed child))
-         (let [pid (:pid child)
-               out-chan (chan 1)
-               err-chan (chan 1)]
+         (let [pid (:pid child)]
            (swap! running conj pid)
            (try
-             (when (string? input) (spawn (fn [] (feed (:in child) input))))
-             (spawn (fn [] (put! out-chan (drain (:out child)))))
-             (spawn (fn [] (put! err-chan (drain (:err child)))))
-             (let [out (take! out-chan)
-                   err (take! err-chan)]
-               {:status (wait-exit pid) :out out :err err})
+             (process/collect child opts)
              (finally
-              (swap! running disj pid)
-              (os/close-fd (:out child))
-              (os/close-fd (:err child))))))))))
+              (swap! running disj pid)))))))))
 
 (def default-shell
   "The argument vector a command string is run with, unless :shell in the
