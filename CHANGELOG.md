@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- herd has a new built-in list filter, `sample:SAMPLE`, which picks a
+  repeatable share of the repositories by the CRC-32 of their clone URL.
+  `--sample SAMPLE` is now short for `-f sample:SAMPLE`. The filter also
+  works with `clone` and in `:use-filters`, and `-x sample:SAMPLE` keeps the
+  rest. A sample that picks nothing now says
+  `No configured repository is left by filter "sample:70:"`.
+
 ## 0.7.0 - 2026-12-01
 
 - herd now has built-in list filters: `vcs:NAME`, `path:GLOB`, `url:GLOB`

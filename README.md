@@ -695,6 +695,11 @@ herd run --sample 10:50 git pull
 herd run --sample 50: git pull
 ```
 
+`--sample` is short for the built-in filter `sample`: `--sample 10:50` is
+`-f sample:10:50`. As a filter it also works with `clone` and in
+`:use-filters`, and `-x sample:10` keeps the repositories the sample leaves
+out.
+
 ### Tree
 
 `herd tree` draws the filesystem the configuration describes: the

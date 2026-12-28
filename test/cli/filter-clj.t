@@ -67,11 +67,12 @@ herd finds them by running the file, which needs no config.edn.
   $ herd list -f web | sed "s|$ROOT|\$ROOT|g"
   missing\t$ROOT/home/src/web\t$ROOT/origins/web (esc)
   $ herd list -f helper
-  "helper" is neither a configured filter nor a command; configured filters are "field", "path", "url", "vcs", "web"
+  "helper" is neither a configured filter nor a command; configured filters are "field", "path", "sample", "url", "vcs", "web"
   [1]
   $ herd completions filters
   field\tRepositories with a field that matches the glob: field:KEY=GLOB (esc)
   path\tRepositories whose path matches the glob: path:team/* (esc)
+  sample\tA stable share by clone URL: sample:PERCENT or sample:LOW:HIGH (esc)
   url\tRepositories with a clone URL that matches the glob: url:**github.com** (esc)
   vcs\tRepositories that use the VCS NAME: vcs:git or vcs:jj (esc)
   web\tKeep the web repository. (esc)
@@ -94,6 +95,7 @@ the data of config.edn, and the filters of both files are known.
   field\tRepositories with a field that matches the glob: field:KEY=GLOB (esc)
   has-notes\tHas a NOTES file. (esc)
   path\tRepositories whose path matches the glob: path:team/* (esc)
+  sample\tA stable share by clone URL: sample:PERCENT or sample:LOW:HIGH (esc)
   url\tRepositories with a clone URL that matches the glob: url:**github.com** (esc)
   vcs\tRepositories that use the VCS NAME: vcs:git or vcs:jj (esc)
   web\tKeep the web repository. (esc)
@@ -114,6 +116,7 @@ them.
   field\tRepositories with a field that matches the glob: field:KEY=GLOB (esc)
   has-marker\tHas NOTES. (esc)
   path\tRepositories whose path matches the glob: path:team/* (esc)
+  sample\tA stable share by clone URL: sample:PERCENT or sample:LOW:HIGH (esc)
   url\tRepositories with a clone URL that matches the glob: url:**github.com** (esc)
   vcs\tRepositories that use the VCS NAME: vcs:git or vcs:jj (esc)
   web\tKeep the web repository. (esc)
@@ -133,6 +136,7 @@ The data reaches configure, which can keep or replace what it holds.
   has-marker\ttest -e MARKER (esc)
   has-notes\tHas a NOTES file. (esc)
   path\tRepositories whose path matches the glob: path:team/* (esc)
+  sample\tA stable share by clone URL: sample:PERCENT or sample:LOW:HIGH (esc)
   url\tRepositories with a clone URL that matches the glob: url:**github.com** (esc)
   vcs\tRepositories that use the VCS NAME: vcs:git or vcs:jj (esc)
 
@@ -181,6 +185,7 @@ A shell filter takes the arguments of -f NAME:ARG as $1, $2 and so on, and
   git?\tIs a Git checkout. (esc)
   has-file\tHas the file NAME. (esc)
   path\tRepositories whose path matches the glob: path:team/* (esc)
+  sample\tA stable share by clone URL: sample:PERCENT or sample:LOW:HIGH (esc)
   says\tA file NAME holds the text TEXT. (esc)
   url\tRepositories with a clone URL that matches the glob: url:**github.com** (esc)
   vcs\tRepositories that use the VCS NAME: vcs:git or vcs:jj (esc)

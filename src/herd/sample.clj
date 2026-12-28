@@ -130,16 +130,11 @@
     :else
       (str low ":" high)))
 
-(defn sampled?
-  "Whether the CRC-32 of the clone URL of the repository lies from `low`
-  percent up to, but not including, `high` percent of the values a CRC-32
-  can take."
-  [repository [low high]]
-  (let [checksum (crc32 (:clone-url repository))]
+(defn in-sample?
+  "Whether the CRC-32 of the clone `url` lies from `low` percent up to, but
+  not including, `high` percent of the values a CRC-32 can take. `sample` is
+  [low high]."
+  [url [low high]]
+  (let [checksum (crc32 url)]
     (and (<= (* low 0.01 crc-range) checksum)
          (< checksum (* high 0.01 crc-range)))))
-
-(defn keep-sample
-  "Keep the `repositories` in the sample [low high], in their order."
-  [repositories sample]
-  (filterv (fn [repository] (sampled? repository sample)) repositories))

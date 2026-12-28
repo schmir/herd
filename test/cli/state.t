@@ -73,7 +73,7 @@ A single word that is no program is most likely a mistyped filter name, and
 is said so before anything runs.
 
   $ herd run -f no-such-command-here true
-  "no-such-command-here" is neither a configured filter nor a command; configured filters are "field", "path", "url", "vcs"
+  "no-such-command-here" is neither a configured filter nor a command; configured filters are "field", "path", "sample", "url", "vcs"
   [1]
 
 A command the shell cannot run is a mistake, not a repository that does not
@@ -112,7 +112,7 @@ name. A name that no filter defines is still a command of its own.
 A word that is neither says which filters there are.
 
   $ herd list -f has-nots
-  "has-nots" is neither a configured filter nor a command; configured filters are "field", "has-notes", "no-notes", "path", "url", "vcs"
+  "has-nots" is neither a configured filter nor a command; configured filters are "field", "has-notes", "no-notes", "path", "sample", "url", "vcs"
   [1]
 
 clone cannot run commands in checkouts that are not there yet, so it only
@@ -131,7 +131,7 @@ on PATH that nobody may execute is not one.
   $ rm -f "$CONFIG/config.edn"
   $ printf '#!/bin/sh\n' >"$ROOT/bin/not-executable"
   $ herd list -f not-executable
-  "not-executable" is neither a configured filter nor a command; configured filters are "field", "path", "url", "vcs"
+  "not-executable" is neither a configured filter nor a command; configured filters are "field", "path", "sample", "url", "vcs"
   [1]
   $ chmod +x "$ROOT/bin/not-executable"
   $ herd list -f not-executable

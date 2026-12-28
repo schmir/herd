@@ -1,7 +1,9 @@
 ; The filters that herd has without any settings.
 (ns herd.builtin-filters
-  (:require [herd.glob :as glob]
+  (:require [herd.checkout :as checkout]
+            [herd.glob :as glob]
             [herd.named-filters :as named-filters]
+            [herd.sample :as sample]
             [herd.util :as u]))
 
 (defn- scalar-text
@@ -38,6 +40,14 @@
                                (let [url (get entry key)]
                                  (and (string? url) (glob/match? pattern url))))
                              ["clone_url" "ssh_url"])))}
+
+    "sample"
+    {:doc "A stable share by clone URL: sample:PERCENT or sample:LOW:HIGH"
+     :value (fn [entry text]
+              (let [url (get entry (checkout/url-key entry))]
+                (when-not (string? url)
+                  (u/fail "an entry has no clone_url or ssh_url to sample"))
+                (sample/in-sample? url (sample/parse text))))}
 
     "field"
     {:doc "Repositories with a field that matches the glob: field:KEY=GLOB"

@@ -95,9 +95,9 @@ A custom command takes it too, and clone does not.
 A sample that picks nothing says so.
 
   $ herd list --sample 70:
-  No repository is left of the 6 selected by --sample 70:
+  No configured repository is left by filter "sample:70:"
   $ herd run --sample 70: true
-  No repository is left of the 6 selected by --sample 70:
+  No configured repository is left by filter "sample:70:"
   0 succeeded, 0 failed, 0 skipped, 0 not checked out
 
 Only whole percentages are read, so a slip such as 0.100 for 0:100 is a
@@ -145,3 +145,36 @@ another anchor keeps the repositories it picked.
   https://example.com/delta.git
   https://example.com/epsilon.git
   $ rm "$CONFIG/config.edn"
+
+--sample is the filter sample. -f sample:PERCENT picks the same repositories,
+and -x sample:PERCENT keeps the rest. A colon starts the arguments of a filter,
+so LOW:HIGH is written sample:LOW:HIGH.
+
+  $ herd list -f sample:10 | cut -f3
+  https://example.com/beta.git
+  https://example.com/delta.git
+  https://example.com/epsilon.git
+  $ herd list -x sample:10 | cut -f3
+  https://example.com/alpha.git
+  https://example.com/gamma.git
+  https://example.com/zeta.git
+  $ herd list -f sample:9:20 | cut -f3
+  https://example.com/gamma.git
+  https://example.com/epsilon.git
+  $ herd list -f sample:60: | cut -f3
+  https://example.com/zeta.git
+
+It combines with other filters, and with --sample.
+
+  $ herd list -f 'path:src/e*' -f sample:10 | cut -f3
+  https://example.com/epsilon.git
+  $ herd list --sample 20 -f sample:9: | cut -f3
+  https://example.com/gamma.git
+  https://example.com/epsilon.git
+
+A sample that is not a sample is an error that names the filter.
+
+  $ herd list -f sample:many 2>&1 | head -1 | sed "s|$ROOT|\$ROOT|g"
+  Configuration error: $ROOT/home/.config/herd/repos.json: filter "sample:many" failed: expected a whole percentage from 1 to 100, or LOW:HIGH with 0 <= LOW < HIGH <= 100
+  $ herd list -f sample 2>&1 | head -1 | sed "s|$ROOT|\$ROOT|g"
+  Configuration error: $ROOT/home/.config/herd/repos.json: filter "sample" is called with 0 arguments, but its function takes an entry and another number of them

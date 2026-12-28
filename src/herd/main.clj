@@ -85,11 +85,20 @@
            "is no configuration directory to read")
   (leave 1))
 
-(defn- filter-steps
-  "The filter steps given with -f and -x, in the order given."
+(defn- sample-step
+  "The filter step that --sample stands for, or nil without the option."
   [parsed]
-  (map (fn [[option value]] (named-filters/step value (= :exclude option)))
-       (arguments/tagged-in-order parsed [:filter :exclude])))
+  (when-let [text (:sample parsed)]
+    (let [bounds (exit-on-error "Invalid --sample: " (fn [] (sample/parse text)))]
+      (named-filters/step (str "sample:" (sample/format-sample bounds))))))
+
+(defn- filter-steps
+  "The filter steps given with -f and -x, in the order given, and then the
+  one that --sample stands for."
+  [parsed]
+  (concat (map (fn [[option value]] (named-filters/step value (= :exclude option)))
+               (arguments/tagged-in-order parsed [:filter :exclude]))
+          (when-let [step (sample-step parsed)] [step])))
 
 (defn- resolve-filters [parsed repository-settings]
   (selection/resolve-filters (filter-steps parsed) repository-settings))
@@ -107,9 +116,6 @@
                                     [(str "--" (name (:requested-state reason)))]
                                     [])
                                   (:command-flags reason))))
-    :emptied-by-sample
-    (u/errln "No repository is left of the " (:of reason)
-             " selected by --sample " (sample/format-sample (:sample reason)))
     :emptied-by-filters
     (when-not quiet?
       (u/errln "No configured repository is left by "
@@ -201,15 +207,10 @@
   (when-let [text (:limit parsed)]
     (exit-on-error "Invalid --limit: " (fn [] (parse-count text)))))
 
-(defn- sample-from [parsed]
-  (when-let [text (:sample parsed)]
-    (exit-on-error "Invalid --sample: " (fn [] (sample/parse text)))))
-
 (defn- selection-options [parsed]
   {:at-path (:at parsed)
    :all-anchors? (:all-anchors parsed)
-   :filter-values (filter-steps parsed)
-   :sample (sample-from parsed)})
+   :filter-values (filter-steps parsed)})
 
 (defn- state-from-flags [parsed]
   (when (and (:dirty parsed) (:clean parsed))

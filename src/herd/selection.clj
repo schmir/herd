@@ -4,7 +4,6 @@
             [herd.config :as config]
             [herd.location :as location]
             [herd.named-filters :as named-filters]
-            [herd.sample :as sample]
             [herd.stages :as stages]
             [herd.util :as u]))
 
@@ -129,12 +128,8 @@
                         (location/containing-anchors (:at-path options) repositories))
               located
               (location/locate-repositories-under-anchors (:at-path options) repositories anchors)
-              ; Sampling costs a checksum, so it comes before the stages.
-              sampled (if-let [bounds (:sample options)]
-                        (sample/keep-sample located bounds)
-                        located)
               commands (checkout-steps chosen)
-              narrowed (narrow-by-stages options sampled commands (get settings :shell))
+              narrowed (narrow-by-stages options located commands (get settings :shell))
               selected (:repositories narrowed)]
           (if (:interrupted? narrowed)
             {:repositories [] :catalog catalog :chosen chosen :interrupted? true}
@@ -142,23 +137,19 @@
              :catalog catalog
              :chosen chosen
              :reason (when (empty? selected)
-                       (cond
-                         (empty? located)
-                           (why-empty options list-filters settings repositories anchors)
-                         (empty? sampled)
-                           {:kind :emptied-by-sample :of (count located) :sample (:sample options)}
-                         :else
-                           {:kind :emptied-by-state
-                            :of (count sampled)
-                            :requested-state (:requested-state options)
-                            :command-flags (distinct (map (fn [step]
-                                                            (if (:exclude? step) "-x" "-f"))
-                                                          commands))}))})))))
+                       (if (empty? located)
+                         (why-empty options list-filters settings repositories anchors)
+                         {:kind :emptied-by-state
+                          :of (count located)
+                          :requested-state (:requested-state options)
+                          :command-flags (distinct (map (fn [step]
+                                                          (if (:exclude? step) "-x" "-f"))
+                                                        commands))}))})))))
 
 (defn select
   "Select the repositories that `options` ask for from the catalog that
   `settings` describe. `options` holds :at-path, :all-anchors?,
-  :filter-values, :sample, :requested-state, :jobs and :catalog-only?."
+  :filter-values, :requested-state, :jobs and :catalog-only?."
   [options settings]
   (let [chosen (resolve-filters (get options :filter-values []) settings)
         directory (or (:directory options) (config/config-directory))

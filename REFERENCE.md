@@ -219,6 +219,10 @@ membership, so the same URL is selected consistently across machines.
 
 Use `--sample` to run a command on a repeatable subset of the selected
 repositories, for example to test a change on part of a large catalog.
+`--sample SAMPLE` is the same as `-f sample:SAMPLE`, the built-in filter. A
+colon starts the arguments of a filter, so `--sample 9:20` is
+`-f sample:9:20`. As a filter, it also works for `clone` and in
+`:use-filters`, and `-x sample:SAMPLE` keeps the rest.
 
 `--at PATH` changes the selection location. By default, only anchors that
 contain that location participate. `--all-anchors` removes the anchor
@@ -438,12 +442,13 @@ character match as itself. herd does not know what a field holds, so every
 filter uses these rules. To match a URL, write `**` where the URL has
 slashes, as in `url:**github.com/acme/*`.
 
-| Filter           | Keeps the repositories that                                             |
-| ---------------- | ----------------------------------------------------------------------- |
-| `vcs:NAME`       | use the VCS `git` or `jj`, as the entry, its row or the defaults set it |
-| `path:GLOB`      | have a `path` that matches GLOB, as in `path:team/*`                    |
-| `url:GLOB`       | have a `clone_url` or `ssh_url` that matches GLOB                       |
-| `field:KEY=GLOB` | have a field KEY, a string, number or boolean, that matches GLOB        |
+| Filter           | Keeps the repositories that                                               |
+| ---------------- | ------------------------------------------------------------------------- |
+| `vcs:NAME`       | use the VCS `git` or `jj`, as the entry, its row or the defaults set it   |
+| `path:GLOB`      | have a `path` that matches GLOB, as in `path:team/*`                      |
+| `url:GLOB`       | have a `clone_url` or `ssh_url` that matches GLOB                         |
+| `field:KEY=GLOB` | have a field KEY, a string, number or boolean, that matches GLOB          |
+| `sample:SAMPLE`  | are in the sample, as `--sample` reads SAMPLE: `sample:10`, `sample:9:20` |
 
 A Clojure file, `config.clj`, beside `config.edn` can define list filters
 without an entry in `:filters`, with `define-filter`:
