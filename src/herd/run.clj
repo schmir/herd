@@ -2,6 +2,7 @@
 (ns herd.run
   (:require [babashka.fs :as fs]
             [clojure.data.json :as json]
+            [clojure.string :as string]
             [herd.checkout :as checkout]
             [herd.location :as location]
             [herd.parallel :as parallel]

@@ -1,6 +1,7 @@
 ; Writing the shell completion scripts for the herd command line.
 (ns herd.completions
-  (:require [herd.options :as options]
+  (:require [clojure.string :as string]
+            [herd.options :as options]
             [herd.run :as run]))
 
 (defmulti script

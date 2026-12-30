@@ -1,6 +1,7 @@
 ; The checkout a repository is given: what chooses one, and what is on disk.
 (ns herd.checkout
   (:require [babashka.fs :as fs]
+            [clojure.string :as string]
             [herd.util :as u]
             [herd.vcs :as vcs]))
 

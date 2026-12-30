@@ -1,6 +1,7 @@
 ; Helpers that the other namespaces share: errors and text.
 (ns herd.util
-  (:require [babashka.fs :as fs]))
+  (:require [babashka.fs :as fs]
+            [clojure.string :as string]))
 
 (defn fail
   "Raise an error with the text `message`."

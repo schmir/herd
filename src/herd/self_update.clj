@@ -5,6 +5,7 @@
 (ns herd.self-update
   (:require [babashka.fs :as fs]
             [clojure.data.json :as json]
+            [clojure.string :as string]
             [clozy.process :as clozy-process]
             [herd.platform :as platform]
             [herd.process :as process]

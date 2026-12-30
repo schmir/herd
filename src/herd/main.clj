@@ -2,6 +2,7 @@
 (ns herd.main
   (:require [babashka.cli :as cli]
             [babashka.fs :as fs]
+            [clojure.string :as string]
             [herd.arguments :as arguments]
             [herd.checkout :as checkout]
             [herd.clone :as clone]

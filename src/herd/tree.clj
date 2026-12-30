@@ -3,6 +3,7 @@
 ; the repositories checked out beneath them.
 (ns herd.tree
   (:require [babashka.fs :as fs]
+            [clojure.string :as string]
             [herd.config :as config]
             [herd.named-filters :as named-filters]
             [herd.util :as u]))

@@ -2,6 +2,7 @@
 ; repository uses, and what to ask each of them.
 (ns herd.vcs
   (:require [babashka.fs :as fs]
+            [clojure.string :as string]
             [herd.process :as process]
             [herd.util :as u]))
 

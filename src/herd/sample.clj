@@ -1,6 +1,7 @@
 ; Picking a stable share of the repositories by a checksum of their clone URL.
 (ns herd.sample
   (:require [clojure.data.json :as json]
+            [clojure.string :as string]
             [herd.util :as u]))
 
 (def- crc-range

@@ -1,6 +1,7 @@
 ; Running an operation on each repository in parallel, with progress.
 (ns herd.parallel
-  (:require [clozy.signal :as signal]
+  (:require [clojure.string :as string]
+            [clozy.signal :as signal]
             [herd.process :as process]
             [herd.util :as u]))
 

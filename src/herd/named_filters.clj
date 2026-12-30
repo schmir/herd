@@ -2,6 +2,7 @@
 (ns herd.named-filters
   (:require [babashka.fs :as fs]
             [clojure.edn :as edn]
+            [clojure.string :as string]
             [herd.filter-protocols :as protocol]
             [herd.stages :as stages]
             [herd.util :as u]))
@@ -142,7 +143,7 @@
         found (found-filters forms)
         loaded (try (load-file file {:forms [define-filter-macro]})
                     (catch e (u/fail (u/message e))))
-        configure (get loaded 'configure)]
+        configure (get loaded 'user/configure)]
     (when-not (or (nil? configure) (fn? configure))
       (u/fail "configure must be a function"))
     {:configure configure
@@ -151,7 +152,8 @@
                              (function-filter {:file file
                                                :doc (:doc entry)
                                                :value (get loaded
-                                                           (symbol (:function entry)))})))}))
+                                                           (symbol "user"
+                                                                   (:function entry)))})))}))
 
 (defn list-filter?
   "Whether `name` is a list filter in `registry`: one that narrows a list."
@@ -279,7 +281,7 @@
   (let [file (fs/create-temp-file {:prefix (str "herd-filter-" (os/pid) "-") :suffix ".clj"})]
     (try
       (spit file (str "(def herd-filter " (pr-str form) ")\n"))
-      (get (load-file file) 'herd-filter)
+      (get (load-file file) 'user/herd-filter)
       (finally (try (fs/delete-if-exists file) (catch e nil))))))
 
 (def- compiled-form

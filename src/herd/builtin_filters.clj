@@ -1,6 +1,7 @@
 ; The filters that herd has without any settings.
 (ns herd.builtin-filters
-  (:require [herd.checkout :as checkout]
+  (:require [clojure.string :as string]
+            [herd.checkout :as checkout]
             [herd.glob :as glob]
             [herd.named-filters :as named-filters]
             [herd.sample :as sample]

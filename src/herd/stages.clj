@@ -2,7 +2,8 @@
 ; changes nobody committed, and whether the commands of the checkout filters
 ; succeed in it.
 (ns herd.stages
-  (:require [herd.filter-protocols :as protocol]
+  (:require [clojure.string :as string]
+            [herd.filter-protocols :as protocol]
             [herd.parallel :as parallel]
             [herd.process :as process]
             [herd.run :as run]

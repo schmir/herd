@@ -4,7 +4,7 @@
 # not touch them.
 { stdenvNoCC, fetchurl }:
 let
-  version = "0.1.0-rc2";
+  version = "0.1.0-rc3";
   # The names of the platforms of the archive.
   platforms = {
     aarch64-darwin = "macos-arm64";
@@ -18,7 +18,7 @@ stdenvNoCC.mkDerivation {
   inherit version;
   src = fetchurl {
     url = "https://github.com/schmir/clozy/releases/download/v${version}/clozy-${version}.tar.xz";
-    sha256 = "d00bb1faa684f10bc8cb0eb0499a6db145e143188c9f6ea35f67068258a2ac2d";
+    sha256 = "f313cdc18ef826200e8c7523cc0114dfd9ff16596197fb2ab68166fac3a2f228";
   };
   dontBuild = true;
   dontFixup = true;

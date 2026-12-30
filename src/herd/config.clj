@@ -3,6 +3,7 @@
   (:require [babashka.fs :as fs]
             [clojure.data.json :as json]
             [clojure.edn :as edn]
+            [clojure.string :as string]
             [herd.builtin-filters :as builtin-filters]
             [herd.checkout :as checkout]
             [herd.named-filters :as named-filters]
