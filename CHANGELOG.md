@@ -2,13 +2,12 @@
 
 ## 0.8.0 - 2026-12-31
 
-- herd is now written in Clojure and runs on `clozy`, in place of Janet.
-  The settings file is now `config.edn`, in place of `config.jdn`. It uses
-  EDN, the data notation of Clojure. The file beside it is now
-  `config.clj`, in place of `config.janet`. Its `define-filter` forms and
-  its `configure` function are now Clojure, and a list filter is now a
-  `:clj` form in place of a Janet one. Existing settings files must be
-  converted by hand.
+- herd is now written in Clojure and runs on `clozy`, in place of Janet. The
+  settings file is now `config.edn`, in place of `config.jdn`. It uses EDN,
+  the data notation of Clojure. The file beside it is now `config.clj`, in
+  place of `config.janet`. Its `define-filter` forms and its `configure`
+  function are now Clojure, and a list filter is now a `:clj` form in place
+  of a Janet one. Existing settings files must be converted by hand.
 - A filter in `:filters` can now be `{:any STEPS}`, which keeps what any of
   its steps keeps, as `{:use STEPS}` keeps what all of them keep.
 - herd has a new built-in list filter, `sample:SAMPLE`, which picks a
